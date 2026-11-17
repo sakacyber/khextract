@@ -1,0 +1,19 @@
+[package]
+name = "tauri-doc"
+version = "0.1.0"
+description = "A Tauri Doc"
+authors = ["you"]
+edition = "2024"
+build = "build.rs"
+
+[dependencies]
+tauri = { version = "2", features = [] }
+tauri-plugin-dialog = "2.0"
+serde = { version = "1", features = ["derive"] }
+serde_json = "1.0"
+doc_analyzer = { path = "../doc_analyzer"}
+tokio = { version = "1.0", features = ["full"] }
+rfd = "0.18.0"
+
+[build-dependencies]
+tauri-build = { version = "2", features = [] }

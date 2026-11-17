@@ -1,0 +1,129 @@
+<!DOCTYPE html>
+<html lang="km">
+<head>
+    <meta charset="UTF-8">
+    <title>KhmerDoc Analyzer</title>
+    <style>
+        @import url('https://fonts.googleapis.com/css2?family=Siemreap&family=Hanuman:wght@400;700&display=swap');
+
+        body {
+            font-family: 'Siemreap', 'Hanuman', 'Khmer OS Battambang', 'Segoe UI', sans-serif;
+            background-color: #f4f6f9;
+            color: #2c3e50;
+            margin: 0;
+            padding: 20px;
+        }
+        .container {
+            max-width: 900px;
+            margin: auto;
+            background: white;
+            padding: 25px;
+            border-radius: 8px;
+            box-shadow: 0 4px 12px rgba(0,0,0,0.05);
+        }
+        h1 {
+            color: #1a5276;
+            font-size: 24px;
+        }
+        .btn {
+            background-color: #2980b9;
+            color: white;
+            padding: 10px 18px;
+            border: none;
+            border-radius: 4px;
+            cursor: pointer;
+            font-size: 15px;
+            font-family: inherit;
+        }
+        .btn:hover { background-color: #1f618d; }
+        .preview-box {
+            margin-top: 20px;
+            max-height: 500px;
+            overflow-y: auto;
+            border: 1px solid #dcdde1;
+            padding: 15px;
+            border-radius: 4px;
+            background: #fafafa;
+        }
+        .block-item {
+            padding: 8px 0;
+            border-bottom: 1px solid #ecf0f1;
+            line-height: 1.8;
+        }
+        .heading-1 { font-weight: bold; color: #2980b9; font-size: 18px; }
+        .list-item { color: #27ae60; }
+        .page-num { color: #7f8c8d; font-style: italic; }
+    </style>
+</head>
+<body>
+<div class="container">
+    <h1>កម្មវិធីវិភាគរចនាសម្ព័ន្ធឯកសារភាសាខ្មែរ (Khmer Unicode Support)</h1>
+    <p>ប្រព័ន្ធគាំទ្រអក្សរក្រមខ្មែរពេញលេញ (Coeng Stacks & Vowels)</p>
+
+    <button class="btn" onclick="openDocument()">📁 បើកឯកសារ (Open Document)</button>
+    <span id="status" style="margin-left: 15px; color: #e67e22;">រួចរាល់។</span>
+
+    <div class="preview-box" id="preview">
+        <div style="color: #95a5a6;">គ្មានឯកសារត្រូវបានផ្ទុកឡើងនៅឡើយទេ។</div>
+    </div>
+</div>
+
+<!-- Tauri v2 Global APIs -->
+<script type="module">
+    const { open } = window.__TAURI__.dialog;
+    const { invoke } = window.__TAURI__.core;
+
+    window.openDocument = async function() {
+        try {
+            // Open native file selector dialog via Tauri plugin
+            const selected = await open({
+                multiple: false,
+                filters: [{
+                    name: 'Supported Documents',
+                    extensions: ['pdf', 'docx', 'png', 'jpg', 'jpeg', 'tiff']
+                }]
+            });
+
+            if (!selected) {
+                document.getElementById('status').innerText = "អ្នកមិនបានជ្រើសរើសឯកសារណាមួយឡើយ។";
+                return;
+            }
+
+            document.getElementById('status').innerText = "កំពុងដំណើរការវិភាគ...";
+
+            // Invoke backend processing with the chosen file path string
+            const result = await invoke('process_document_flow', { filePath: selected });
+
+            document.getElementById('status').innerText = "ការវិភាគបានសម្រេចជោគជ័យ។";
+            renderBlocks(result.blocks);
+        } catch (err) {
+            document.getElementById('status').innerText = "កំហុស៖ " + err;
+        }
+    };
+
+    function renderBlocks(blocks) {
+        const container = document.getElementById('preview');
+        container.innerHTML = '';
+        blocks.forEach((b, idx) => {
+            const div = document.createElement('div');
+            div.className = 'block-item';
+
+            let prefix = `[${idx + 1}] `;
+            if (typeof b.block_type === 'object' && b.block_type.Heading) {
+                div.classList.add('heading-1');
+                prefix += `ចំណងជើង: `;
+            } else if (b.block_type === 'ListItem') {
+                div.classList.add('list-item');
+                prefix += `• `;
+            } else if (typeof b.block_type === 'object' && b.block_type.PageNumber) {
+                div.classList.add('page-num');
+                prefix += `--- ទំព័រទី ${b.block_type.PageNumber} --- `;
+            }
+
+            div.innerText = prefix + b.content;
+            container.appendChild(div);
+        });
+    }
+</script>
+</body>
+</html>

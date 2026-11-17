@@ -1,0 +1,11 @@
+[package]
+name = "KhmerDocument"
+version = "0.1.0"
+edition = "2021"
+
+#[workspace]
+#resolver = "2"
+#members = ["doc_analyzer","src-tauri"]
+
+[dependencies]
+serde = { version = "1.0", features = ["derive"] }

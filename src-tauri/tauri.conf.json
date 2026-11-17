@@ -1,0 +1,32 @@
+{
+  "productName": "khmer_doc_analyzer",
+  "version": "0.1.0",
+  "identifier": "com.khmerdoc.analyzer",
+  "build": {
+    "beforeDevCommand": "",
+    "beforeBuildCommand": "",
+    "frontendDist": "./ui"
+  },
+  "app": {
+    "withGlobalTauri": true,
+    "windows": [
+      {
+        "title": "KhmerDoc Analyzer - Khmer Unicode Support",
+        "width": 1080,
+        "height": 1920,
+        "resizable": true
+      }
+    ],
+    "security": {
+      "csp": null
+    }
+  },
+  "bundle": {
+    "active": true,
+    "targets": "all",
+    "icon": [
+      "icons/128x128.png",
+      "icons/icon.ico"
+    ]
+  }
+}
