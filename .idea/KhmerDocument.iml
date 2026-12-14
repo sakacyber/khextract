@@ -10,6 +10,7 @@
       <sourceFolder url="file://$MODULE_DIR$/src-tauri/tests" isTestSource="true" />
       <excludeFolder url="file://$MODULE_DIR$/khmer_doc_analyzer/target" />
       <excludeFolder url="file://$MODULE_DIR$/target" />
+      <excludeFolder url="file://$MODULE_DIR$/src-tauri/target" />
     </content>
     <orderEntry type="inheritedJdk" />
     <orderEntry type="sourceFolder" forTests="false" />

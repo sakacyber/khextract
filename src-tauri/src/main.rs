@@ -4,26 +4,63 @@
 use doc_analyzer::parser;
 use tauri::command;
 use std::path::PathBuf;
+use std::fs;
 
 #[command]
 async fn process_document_flow(file_path: String) -> Result<serde_json::Value, String> {
     let path = PathBuf::from(file_path);
 
-    // Parse document (PDF text extraction, DOCX XML parsing, or Tesseract OCR for Khmer images)
     let doc = parser::parse_document(&path)?;
 
-    // Serialize document hierarchy to JSON for the frontend WebView2 UI
     let json_value = serde_json::to_value(&doc)
         .map_err(|e| format!("JSON Serialization Error: {}", e))?;
 
     Ok(json_value)
 }
 
+#[command]
+async fn process_pasted_bytes(
+    data: Vec<u8>,
+    extension: String,
+    file_name: Option<String>,
+) -> Result<serde_json::Value, String> {
+    if data.is_empty() {
+        return Err("ទិន្នន័យដែលបានផាត់ (Pasted data) ទទេ។".to_string());
+    }
+
+    let clean_ext = extension.trim_start_matches('.').to_lowercase();
+    let allowed = ["pdf", "png", "jpg", "jpeg", "tiff", "docx"];
+    if !allowed.contains(&clean_ext.as_str()) {
+        return Err(format!("មិនគាំទ្រទម្រង់ឯកសារដែលបានផាត់៖ .{}", clean_ext));
+    }
+
+    let base_name = file_name.unwrap_or_else(|| "clipboard_input".to_string());
+    let temp_path = std::env::temp_dir().join(format!(
+        "khmer_doc_paste_{}_{}.{}",
+        std::process::id(),
+        base_name,
+        clean_ext
+    ));
+
+    fs::write(&temp_path, &data)
+        .map_err(|e| format!("បរាជ័យក្នុងការបង្កើតឯកសារបណ្តោះអាសន្ន៖ {}", e))?;
+
+    let parse_result = parser::parse_document(&temp_path);
+
+    // Clean up temporary file regardless of success or error
+    let _ = fs::remove_file(&temp_path);
+
+    let doc = parse_result?;
+    serde_json::to_value(&doc).map_err(|e| format!("JSON Serialization Error: {}", e))
+}
 
 fn main() {
     tauri::Builder::default()
-        .plugin(tauri_plugin_dialog::init()) // Register Tauri dialog plugin
-        .invoke_handler(tauri::generate_handler![process_document_flow])
+        .plugin(tauri_plugin_dialog::init())
+        .invoke_handler(tauri::generate_handler![
+            process_document_flow,
+            process_pasted_bytes
+        ])
         .run(tauri::generate_context!())
         .expect("error while running tauri application");
 }

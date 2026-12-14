@@ -4,17 +4,21 @@
     <meta charset="UTF-8">
     <title>KhmerDoc Analyzer</title>
     <style>
-        @import url('https://fonts.googleapis.com/css2?family=Siemreap&family=Hanuman:wght@400;700&display=swap');
+        @import url('https://fonts.googleapis.com/css2?family=Google+Sans:wght@400;500;700&family=Siemreap&family=Hanuman:wght@400;700&family=Battambang:wght@400;700&display=swap');
+
+        :root {
+            --app-font-family: 'Google Sans', 'Siemreap', 'Hanuman', 'Khmer OS Battambang', 'Segoe UI', sans-serif;
+        }
 
         body {
-            font-family: 'Siemreap', 'Hanuman', 'Khmer OS Battambang', 'Segoe UI', sans-serif;
+            font-family: var(--app-font-family);
             background-color: #f4f6f9;
             color: #2c3e50;
             margin: 0;
             padding: 20px;
         }
         .container {
-            max-width: 900px;
+            max-width: 960px;
             margin: auto;
             background: white;
             padding: 25px;
@@ -24,6 +28,13 @@
         h1 {
             color: #1a5276;
             font-size: 24px;
+            margin-top: 0;
+        }
+        .toolbar {
+            display: flex;
+            flex-wrap: wrap;
+            gap: 10px;
+            align-items: center;
         }
         .btn {
             background-color: #2980b9;
@@ -35,7 +46,183 @@
             font-size: 15px;
             font-family: inherit;
         }
-        .btn:hover { background-color: #1f618d; }
+        .btn:hover:not(:disabled) { background-color: #1f618d; }
+        .btn:disabled {
+            background-color: #bdc3c7;
+            cursor: not-allowed;
+        }
+        .btn-paste {
+            background-color: #16a085;
+        }
+        .btn-paste:hover:not(:disabled) { background-color: #117a65; }
+        .btn-copy {
+            background-color: #8e44ad;
+        }
+        .btn-copy:hover:not(:disabled) { background-color: #732d91; }
+        .btn-secondary {
+            background-color: #475569;
+            color: white;
+            padding: 6px 12px;
+            border: none;
+            border-radius: 4px;
+            cursor: pointer;
+            font-size: 13px;
+            font-family: inherit;
+        }
+        .btn-secondary:hover:not(:disabled) { background-color: #334155; }
+        .btn-secondary:disabled {
+            background-color: #cbd5e1;
+            color: #64748b;
+            cursor: not-allowed;
+        }
+        .options-bar {
+            margin-top: 12px;
+            display: flex;
+            flex-wrap: wrap;
+            align-items: center;
+            gap: 16px;
+            font-size: 14px;
+        }
+        .font-control {
+            display: inline-flex;
+            align-items: center;
+            gap: 6px;
+        }
+        .font-select {
+            font-family: var(--app-font-family);
+            font-size: 14px;
+            padding: 5px 10px;
+            border: 1px solid #cbd5e1;
+            border-radius: 4px;
+            background-color: #ffffff;
+            color: #1e293b;
+            cursor: pointer;
+        }
+        .font-select:focus {
+            outline: 2px solid #2980b9;
+            border-color: #2980b9;
+        }
+        .paste-box {
+            margin-top: 12px;
+            padding: 14px;
+            border: 2px dashed #7f8c8d;
+            border-radius: 6px;
+            background-color: #f8fafc;
+            color: #34495e;
+            text-align: center;
+            cursor: pointer;
+        }
+        .paste-box:focus, .paste-box.active {
+            border-color: #16a085;
+            background-color: #e8f8f5;
+            outline: none;
+        }
+        .source-preview-panel {
+            margin-top: 16px;
+            border: 1px solid #cbd5e1;
+            border-radius: 6px;
+            padding: 12px;
+            background: #f8fafc;
+            display: none;
+        }
+        .source-preview-panel.visible {
+            display: block;
+        }
+        .source-preview-header {
+            display: flex;
+            justify-content: space-between;
+            align-items: center;
+            flex-wrap: wrap;
+            gap: 8px;
+            font-weight: bold;
+            color: #1a5276;
+            margin-bottom: 10px;
+        }
+        .source-preview-hint {
+            font-size: 12px;
+            font-weight: normal;
+            color: #475569;
+        }
+        .image-nav-bar {
+            display: flex;
+            justify-content: space-between;
+            align-items: center;
+            flex-wrap: wrap;
+            gap: 10px;
+            padding: 8px 10px;
+            margin-bottom: 10px;
+            background: #eef2f6;
+            border-radius: 4px;
+        }
+        .image-nav-buttons {
+            display: flex;
+            align-items: center;
+            gap: 8px;
+        }
+        .image-counter {
+            font-size: 13px;
+            font-weight: bold;
+            color: #1e293b;
+        }
+        .thumbnail-strip {
+            display: flex;
+            gap: 8px;
+            overflow-x: auto;
+            padding: 8px 2px 2px;
+            margin-top: 10px;
+            border-top: 1px solid #e2e8f0;
+        }
+        .thumb-chip {
+            border: 2px solid transparent;
+            border-radius: 4px;
+            padding: 2px;
+            background: white;
+            cursor: pointer;
+            flex-shrink: 0;
+            display: flex;
+            flex-direction: column;
+            align-items: center;
+            gap: 3px;
+            max-width: 110px;
+        }
+        .thumb-chip.active {
+            border-color: #2980b9;
+            background: #eff6ff;
+        }
+        .thumb-chip img {
+            width: 72px;
+            height: 52px;
+            object-fit: cover;
+            border-radius: 3px;
+            display: block;
+        }
+        .thumb-chip-label {
+            font-size: 11px;
+            color: #334155;
+            white-space: nowrap;
+            overflow: hidden;
+            text-overflow: ellipsis;
+            max-width: 104px;
+        }
+        .source-preview-panel img.preview-thumb {
+            max-width: 100%;
+            max-height: 360px;
+            display: block;
+            margin: auto;
+            border-radius: 4px;
+            cursor: zoom-in;
+            transition: transform 0.15s ease, box-shadow 0.15s ease;
+        }
+        .source-preview-panel img.preview-thumb:hover {
+            box-shadow: 0 4px 14px rgba(0, 0, 0, 0.14);
+        }
+        .source-preview-panel iframe {
+            width: 100%;
+            height: 380px;
+            border: 1px solid #dcdde1;
+            border-radius: 4px;
+            background: white;
+        }
         .preview-box {
             margin-top: 20px;
             max-height: 500px;
@@ -53,6 +240,82 @@
         .heading-1 { font-weight: bold; color: #2980b9; font-size: 18px; }
         .list-item { color: #27ae60; }
         .page-num { color: #7f8c8d; font-style: italic; }
+
+        /* Full-size image lightbox modal */
+        .lightbox-modal {
+            display: none;
+            position: fixed;
+            inset: 0;
+            z-index: 1000;
+            background: rgba(15, 23, 42, 0.88);
+            flex-direction: column;
+        }
+        .lightbox-modal.open {
+            display: flex;
+        }
+        .lightbox-bar {
+            display: flex;
+            justify-content: space-between;
+            align-items: center;
+            gap: 12px;
+            padding: 12px 18px;
+            background: rgba(15, 23, 42, 0.96);
+            color: #f8fafc;
+            border-bottom: 1px solid rgba(255, 255, 255, 0.12);
+        }
+        .lightbox-title {
+            font-size: 14px;
+            overflow: hidden;
+            text-overflow: ellipsis;
+            white-space: nowrap;
+        }
+        .lightbox-controls {
+            display: flex;
+            align-items: center;
+            gap: 8px;
+            flex-shrink: 0;
+            flex-wrap: wrap;
+        }
+        .lightbox-btn {
+            background: #334155;
+            color: #f8fafc;
+            border: 1px solid #475569;
+            border-radius: 4px;
+            padding: 6px 12px;
+            cursor: pointer;
+            font-size: 13px;
+            font-family: inherit;
+        }
+        .lightbox-btn:hover:not(:disabled) {
+            background: #475569;
+        }
+        .lightbox-btn:disabled {
+            opacity: 0.45;
+            cursor: not-allowed;
+        }
+        .lightbox-btn.close-btn {
+            background: #b91c1c;
+            border-color: #dc2626;
+        }
+        .lightbox-btn.close-btn:hover {
+            background: #991b1b;
+        }
+        .lightbox-stage {
+            flex: 1;
+            overflow: auto;
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            padding: 24px;
+        }
+        .lightbox-stage img {
+            max-width: none;
+            height: auto;
+            border-radius: 4px;
+            box-shadow: 0 10px 30px rgba(0, 0, 0, 0.5);
+            transform-origin: center center;
+            cursor: zoom-out;
+        }
     </style>
 </head>
 <body>
@@ -60,24 +323,539 @@
     <h1>កម្មវិធីវិភាគរចនាសម្ព័ន្ធឯកសារភាសាខ្មែរ (Khmer Unicode Support)</h1>
     <p>ប្រព័ន្ធគាំទ្រអក្សរក្រមខ្មែរពេញលេញ (Coeng Stacks & Vowels)</p>
 
-    <button class="btn" onclick="openDocument()">📁 បើកឯកសារ (Open Document)</button>
-    <span id="status" style="margin-left: 15px; color: #e67e22;">រួចរាល់។</span>
+    <div class="toolbar">
+        <button class="btn" onclick="openDocument()">📁 បើកឯកសារ (Open Document)</button>
+        <button class="btn btn-paste" onclick="focusPasteZone()">📋 ផាត់រូបភាព ឬ PDF (Paste Image / PDF)</button>
+        <button id="copyAllBtn" class="btn btn-copy" onclick="copyTextWithoutLineNumbers()" disabled>
+            📄 ចម្លងអត្ថបទទាំងអស់ (គ្មានលេខជួរ)
+        </button>
+        <span id="status" style="margin-left: 10px; color: #e67e22;">រួចរាល់។</span>
+    </div>
+
+    <div class="options-bar">
+        <label class="font-control">
+            <span>ពុម្ពអក្សរ (Font):</span>
+            <select id="fontSelect" class="font-select" onchange="changeFontFamily(this.value)">
+                <option value="'Google Sans', 'Siemreap', 'Hanuman', 'Khmer OS Battambang', 'Segoe UI', sans-serif" selected>Google Sans (Default)</option>
+                <option value="'Siemreap', 'Google Sans', 'Khmer OS Siemreap', sans-serif">Siemreap (សៀមរាប)</option>
+                <option value="'Hanuman', 'Google Sans', 'Khmer OS Muol', serif">Hanuman (ហនុមាន)</option>
+                <option value="'Battambang', 'Khmer OS Battambang', 'Google Sans', sans-serif">Battambang (បាត់ដំបង)</option>
+                <option value="'Segoe UI', 'Khmer UI', 'Google Sans', sans-serif">Segoe UI / Khmer UI</option>
+                <option value="ui-monospace, 'Cascadia Code', Consolas, 'Siemreap', monospace">Monospace</option>
+            </select>
+        </label>
+        <label>
+            <input type="checkbox" id="togglePreviewCheckbox" checked onchange="updateSourcePreviewVisibility()">
+            បង្ហាញការមើលជាមុនរូបភាព ឬ PDF នៅពីលើខ្លឹមសារ (Show Image / PDF Preview Above Content)
+        </label>
+        <label>
+            <input type="checkbox" id="includeTypeMarkersCheckbox">
+            រួមបញ្ចូលសញ្ញាកំណត់ប្រភេទ (ដូចជា • សម្រាប់បញ្ជី) ពេលចម្លង
+        </label>
+        <label>
+            <input type="checkbox" id="appendBatchCheckbox" checked>
+            បន្ថែមរូបភាពថ្មីចូលបញ្ជី (Append pasted images to batch)
+        </label>
+    </div>
+
+    <div id="pasteZone" class="paste-box" tabindex="0">
+        ចុចទីនេះ ឬចុច <strong>Ctrl+V</strong> ដើម្បីផាត់រូបភាពច្រើនសន្លឹក (PNG, JPG, TIFF) ឬឯកសារ PDF ពី Clipboard
+    </div>
+
+    <!-- Preview of opened/pasted Image(s) or PDF positioned above extracted content -->
+    <div id="sourcePreviewPanel" class="source-preview-panel">
+        <div class="source-preview-header">
+            <span id="sourcePreviewTitle">ការមើលជាមុនឯកសារ (Source Preview)</span>
+            <span id="sourcePreviewHint" class="source-preview-hint"></span>
+        </div>
+        <div id="imageNavBar" class="image-nav-bar" style="display: none;">
+            <div class="image-nav-buttons">
+                <button type="button" id="prevImgBtn" class="btn-secondary" onclick="prevImage()">◀ មុន (Prev)</button>
+                <button type="button" id="nextImgBtn" class="btn-secondary" onclick="nextImage()">បន្ទាប់ (Next) ▶</button>
+                <span id="imageCounter" class="image-counter">រូបភាពទី 0 / 0</span>
+            </div>
+            <div class="image-nav-buttons">
+                <button type="button" id="viewSelectedBlocksBtn" class="btn-secondary" onclick="showBlocksForActiveImage()">
+                    បង្ហាញអត្ថបទរូបភាពនេះ
+                </button>
+                <button type="button" id="clearImagesBtn" class="btn-secondary" onclick="clearGallery()">
+                    សម្អាតបញ្ជីរូបភាព
+                </button>
+            </div>
+        </div>
+        <div id="sourcePreviewBody">
+            <div style="color: #7f8c8d;">មិនទាន់មានរូបភាព ឬ PDF សម្រាប់មើលជាមុនទេ។</div>
+        </div>
+        <div id="thumbnailStrip" class="thumbnail-strip" style="display: none;"></div>
+    </div>
 
     <div class="preview-box" id="preview">
         <div style="color: #95a5a6;">គ្មានឯកសារត្រូវបានផ្ទុកឡើងនៅឡើយទេ។</div>
     </div>
 </div>
 
-<!-- Tauri v2 Global APIs -->
+<!-- Full-size image viewer modal -->
+<div id="lightboxModal" class="lightbox-modal" role="dialog" aria-modal="true" aria-label="Full Size Image Preview">
+    <div class="lightbox-bar">
+        <div id="lightboxTitle" class="lightbox-title">ទំហំពេញ (Full Size)</div>
+        <div class="lightbox-controls">
+            <button type="button" id="lightboxPrevBtn" class="lightbox-btn" onclick="prevImage()">◀ មុន</button>
+            <span id="lightboxCounter" style="font-size: 13px;"></span>
+            <button type="button" id="lightboxNextBtn" class="lightbox-btn" onclick="nextImage()">បន្ទាប់ ▶</button>
+            <button type="button" class="lightbox-btn" onclick="adjustLightboxZoom(-0.25)">−</button>
+            <span id="lightboxZoomLabel" style="min-width: 48px; text-align: center; font-size: 13px;">100%</span>
+            <button type="button" class="lightbox-btn" onclick="adjustLightboxZoom(0.25)">+</button>
+            <button type="button" class="lightbox-btn" onclick="resetLightboxZoom()">កំណត់ឡើងវិញ</button>
+            <button type="button" class="lightbox-btn close-btn" onclick="closeLightbox()">✕ បិទ (Esc)</button>
+        </div>
+    </div>
+    <div id="lightboxStage" class="lightbox-stage">
+        <img id="lightboxImg" alt="Full size preview">
+    </div>
+</div>
+
 <script type="module">
     const { open } = window.__TAURI__.dialog;
-    const { invoke } = window.__TAURI__.core;
+    const { invoke, convertFileSrc } = window.__TAURI__.core;
+
+    const statusEl = document.getElementById('status');
+    const fontSelect = document.getElementById('fontSelect');
+    const pasteZone = document.getElementById('pasteZone');
+    const togglePreviewCheckbox = document.getElementById('togglePreviewCheckbox');
+    const includeTypeMarkersCheckbox = document.getElementById('includeTypeMarkersCheckbox');
+    const appendBatchCheckbox = document.getElementById('appendBatchCheckbox');
+    const copyAllBtn = document.getElementById('copyAllBtn');
+    const sourcePreviewPanel = document.getElementById('sourcePreviewPanel');
+    const sourcePreviewTitle = document.getElementById('sourcePreviewTitle');
+    const sourcePreviewHint = document.getElementById('sourcePreviewHint');
+    const sourcePreviewBody = document.getElementById('sourcePreviewBody');
+    const imageNavBar = document.getElementById('imageNavBar');
+    const prevImgBtn = document.getElementById('prevImgBtn');
+    const nextImgBtn = document.getElementById('nextImgBtn');
+    const imageCounter = document.getElementById('imageCounter');
+    const thumbnailStrip = document.getElementById('thumbnailStrip');
+
+    const lightboxModal = document.getElementById('lightboxModal');
+    const lightboxStage = document.getElementById('lightboxStage');
+    const lightboxImg = document.getElementById('lightboxImg');
+    const lightboxTitle = document.getElementById('lightboxTitle');
+    const lightboxCounter = document.getElementById('lightboxCounter');
+    const lightboxPrevBtn = document.getElementById('lightboxPrevBtn');
+    const lightboxNextBtn = document.getElementById('lightboxNextBtn');
+    const lightboxZoomLabel = document.getElementById('lightboxZoomLabel');
+
+    const FONT_STORAGE_KEY = 'khmer_doc_analyzer_font_family';
+
+    function applyFontFamily(fontValue, persist = true) {
+        if (!fontValue) return;
+        document.documentElement.style.setProperty('--app-font-family', fontValue);
+        document.body.style.fontFamily = fontValue;
+        if (persist) {
+            try {
+                localStorage.setItem(FONT_STORAGE_KEY, fontValue);
+            } catch (_) {}
+        }
+    }
+
+    window.changeFontFamily = function(fontValue) {
+        applyFontFamily(fontValue, true);
+        const selectedText = fontSelect.options[fontSelect.selectedIndex]?.text || fontValue;
+        statusEl.innerText = `បានផ្លាស់ប្តូរពុម្ពអក្សរទៅជា៖ ${selectedText}`;
+    };
+
+    (function initSavedFont() {
+        try {
+            const saved = localStorage.getItem(FONT_STORAGE_KEY);
+            if (saved) {
+                const matchedOption = Array.from(fontSelect.options).find((o) => o.value === saved);
+                if (matchedOption) {
+                    fontSelect.value = saved;
+                    applyFontFamily(saved, false);
+                    return;
+                }
+            }
+        } catch (_) {}
+        applyFontFamily(fontSelect.value, false);
+    })();
+
+    // Image gallery state: { src, label, isBlobUrl, blocks }
+    let imageItems = [];
+    let activeImageIndex = -1;
+    let pdfPreviewState = null; // { src, label, isBlobUrl }
+    let viewMode = 'none'; // 'none' | 'images' | 'pdf'
+    let currentBlocks = [];
+    let lightboxZoom = 1.0;
+
+    function revokeBlobIfNeeded(item) {
+        if (item && item.isBlobUrl && item.src) {
+            URL.revokeObjectURL(item.src);
+        }
+    }
+
+    function clearGallery() {
+        imageItems.forEach(revokeBlobIfNeeded);
+        imageItems = [];
+        activeImageIndex = -1;
+        currentBlocks = [];
+        copyAllBtn.disabled = true;
+        if (viewMode === 'images') {
+            viewMode = 'none';
+        }
+        document.getElementById('preview').innerHTML = '<div style="color: #95a5a6;">គ្មានឯកសារត្រូវបានផ្ទុកឡើងនៅឡើយទេ។</div>';
+        renderSourcePreview();
+        statusEl.innerText = "បានសម្អាតបញ្ជីរូបភាព។";
+    }
+    window.clearGallery = clearGallery;
+
+    function setActiveImage(index) {
+        if (index < 0 || index >= imageItems.length) return;
+        activeImageIndex = index;
+        viewMode = 'images';
+        renderSourcePreview();
+        if (lightboxModal.classList.contains('open')) {
+            syncLightboxToActiveImage();
+        }
+    }
+    window.setActiveImage = setActiveImage;
+
+    function prevImage() {
+        if (activeImageIndex > 0) {
+            setActiveImage(activeImageIndex - 1);
+        }
+    }
+    window.prevImage = prevImage;
+
+    function nextImage() {
+        if (activeImageIndex < imageItems.length - 1) {
+            setActiveImage(activeImageIndex + 1);
+        }
+    }
+    window.nextImage = nextImage;
+
+    window.showBlocksForActiveImage = function() {
+        if (activeImageIndex < 0 || activeImageIndex >= imageItems.length) return;
+        const item = imageItems[activeImageIndex];
+        renderBlocks(item.blocks || []);
+        statusEl.innerText = `កំពុងបង្ហាញអត្ថបទសម្រាប់រូបភាពទី ${activeImageIndex + 1}: ${item.label}`;
+    };
+
+    function applyLightboxZoom() {
+        lightboxZoom = Math.min(4.0, Math.max(0.25, lightboxZoom));
+        lightboxZoomLabel.innerText = `${Math.round(lightboxZoom * 100)}%`;
+
+        if (lightboxImg.naturalWidth > 0) {
+            lightboxImg.style.width = `${lightboxImg.naturalWidth * lightboxZoom}px`;
+        } else {
+            lightboxImg.style.transform = `scale(${lightboxZoom})`;
+        }
+    }
+
+    function syncLightboxToActiveImage() {
+        if (activeImageIndex < 0 || activeImageIndex >= imageItems.length) return;
+        const item = imageItems[activeImageIndex];
+        lightboxTitle.innerText = item.label || 'ទំហំពេញ (Full Size)';
+        lightboxCounter.innerText = `${activeImageIndex + 1} / ${imageItems.length}`;
+        lightboxPrevBtn.disabled = activeImageIndex <= 0;
+        lightboxNextBtn.disabled = activeImageIndex >= imageItems.length - 1;
+        lightboxZoom = 1.0;
+        lightboxImg.style.width = '';
+        lightboxImg.style.transform = '';
+        lightboxImg.onload = () => applyLightboxZoom();
+        lightboxImg.src = item.src;
+        if (lightboxImg.complete && lightboxImg.naturalWidth > 0) {
+            applyLightboxZoom();
+        }
+    }
+
+    window.openFullSizeImage = function() {
+        if (viewMode !== 'images' || activeImageIndex < 0 || activeImageIndex >= imageItems.length) return;
+        lightboxModal.classList.add('open');
+        syncLightboxToActiveImage();
+    };
+
+    window.closeLightbox = function() {
+        lightboxModal.classList.remove('open');
+        lightboxImg.src = '';
+    };
+
+    window.adjustLightboxZoom = function(delta) {
+        lightboxZoom += delta;
+        applyLightboxZoom();
+    };
+
+    window.resetLightboxZoom = function() {
+        lightboxZoom = 1.0;
+        applyLightboxZoom();
+    };
+
+    lightboxStage.addEventListener('click', (e) => {
+        if (e.target === lightboxStage) {
+            closeLightbox();
+        }
+    });
+
+    lightboxImg.addEventListener('click', (e) => {
+        e.stopPropagation();
+        closeLightbox();
+    });
+
+    window.addEventListener('keydown', (e) => {
+        if (lightboxModal.classList.contains('open')) {
+            if (e.key === 'Escape') {
+                closeLightbox();
+            } else if (e.key === 'ArrowLeft') {
+                prevImage();
+            } else if (e.key === 'ArrowRight') {
+                nextImage();
+            }
+        }
+    });
+
+    function buildMultiLineText(blocks, includeMarkers = false) {
+        return blocks
+            .map((b) => {
+                const content = (b.content || '').trimEnd();
+                if (!content) return null;
+
+                if (includeMarkers) {
+                    if (b.block_type === 'ListItem') {
+                        return `• ${content}`;
+                    }
+                    if (typeof b.block_type === 'object' && b.block_type.PageNumber) {
+                        return `--- ទំព័រទី ${b.block_type.PageNumber} --- ${content}`;
+                    }
+                }
+                return content;
+            })
+            .filter((line) => line !== null)
+            .join('\n');
+    }
+
+    window.copyTextWithoutLineNumbers = async function() {
+        const text = buildMultiLineText(currentBlocks, includeTypeMarkersCheckbox.checked);
+        if (!text) {
+            statusEl.innerText = "គ្មានអត្ថបទសម្រាប់ចម្លងទេ។";
+            return;
+        }
+
+        try {
+            if (navigator.clipboard && navigator.clipboard.writeText) {
+                await navigator.clipboard.writeText(text);
+            } else {
+                const textarea = document.createElement('textarea');
+                textarea.value = text;
+                textarea.setAttribute('readonly', '');
+                textarea.style.position = 'fixed';
+                textarea.style.opacity = '0';
+                document.body.appendChild(textarea);
+                textarea.select();
+                document.execCommand('copy');
+                document.body.removeChild(textarea);
+            }
+
+            const lineCount = text.split('\n').length;
+            statusEl.innerText = `បានចម្លងអត្ថបទ ${lineCount} ជួរ (គ្មានលេខជួរ) ទៅ Clipboard។`;
+        } catch (err) {
+            statusEl.innerText = "កំហុសក្នុងការចម្លង៖ " + err;
+        }
+    };
+
+    function renderSourcePreview() {
+        const hasContent =
+            (viewMode === 'images' && imageItems.length > 0 && activeImageIndex >= 0) ||
+            (viewMode === 'pdf' && pdfPreviewState !== null);
+
+        const show = togglePreviewCheckbox.checked && hasContent;
+        sourcePreviewPanel.classList.toggle('visible', show);
+
+        if (!show) return;
+
+        if (viewMode === 'images') {
+            const current = imageItems[activeImageIndex];
+            sourcePreviewTitle.innerText = `ការមើលជាមុនរូបភាព៖ ${current.label}`;
+            sourcePreviewHint.innerText = "ចុចលើរូបភាពដើម្បីមើលទំហំពេញ (Click to view full size)";
+
+            const showNav = imageItems.length > 1;
+            imageNavBar.style.display = showNav ? 'flex' : 'none';
+            prevImgBtn.disabled = activeImageIndex <= 0;
+            nextImgBtn.disabled = activeImageIndex >= imageItems.length - 1;
+            imageCounter.innerText = `រូបភាពទី ${activeImageIndex + 1} / ${imageItems.length}`;
+
+            sourcePreviewBody.innerHTML = `
+                    <img src="${current.src}" alt="${current.label}" class="preview-thumb" onclick="openFullSizeImage()">
+                `;
+
+            if (imageItems.length > 1) {
+                thumbnailStrip.style.display = 'flex';
+                thumbnailStrip.innerHTML = '';
+                imageItems.forEach((imgItem, idx) => {
+                    const chip = document.createElement('button');
+                    chip.type = 'button';
+                    chip.className = `thumb-chip${idx === activeImageIndex ? ' active' : ''}`;
+                    chip.onclick = () => setActiveImage(idx);
+                    chip.innerHTML = `
+                            <img src="${imgItem.src}" alt="${imgItem.label}">
+                            <span class="thumb-chip-label">#${idx + 1} ${imgItem.label}</span>
+                        `;
+                    thumbnailStrip.appendChild(chip);
+                });
+            } else {
+                thumbnailStrip.style.display = 'none';
+                thumbnailStrip.innerHTML = '';
+            }
+        } else if (viewMode === 'pdf') {
+            imageNavBar.style.display = 'none';
+            thumbnailStrip.style.display = 'none';
+            thumbnailStrip.innerHTML = '';
+            sourcePreviewTitle.innerText = `ការមើលជាមុន PDF៖ ${pdfPreviewState.label}`;
+            sourcePreviewHint.innerText = "";
+            sourcePreviewBody.innerHTML = `<iframe src="${pdfPreviewState.src}" title="PDF Preview"></iframe>`;
+        }
+    }
+
+    window.updateSourcePreviewVisibility = function() {
+        renderSourcePreview();
+    };
+
+    window.focusPasteZone = function() {
+        pasteZone.focus();
+        statusEl.innerText = "សូមចុច Ctrl+V ដើម្បីផាត់រូបភាពច្រើនសន្លឹក ឬ PDF...";
+    };
+
+    function detectExtension(file) {
+        const name = (file.name || '').toLowerCase();
+        if (name.endsWith('.pdf') || file.type === 'application/pdf') return 'pdf';
+        if (name.endsWith('.png') || file.type === 'image/png') return 'png';
+        if (name.endsWith('.jpg') || name.endsWith('.jpeg') || file.type === 'image/jpeg') return 'jpg';
+        if (name.endsWith('.tif') || name.endsWith('.tiff') || file.type === 'image/tiff') return 'tiff';
+        if (file.type && file.type.startsWith('image/')) {
+            return file.type.split('/')[1].split('+')[0] || 'png';
+        }
+        return null;
+    }
+
+    function extractClipboardFiles(clipboardData) {
+        const files = [];
+        if (!clipboardData) return files;
+
+        if (clipboardData.files && clipboardData.files.length > 0) {
+            for (const f of clipboardData.files) {
+                files.push(f);
+            }
+        } else if (clipboardData.items && clipboardData.items.length > 0) {
+            for (const item of clipboardData.items) {
+                if (item.kind === 'file') {
+                    const f = item.getAsFile();
+                    if (f) files.push(f);
+                }
+            }
+        }
+        return files;
+    }
+
+    async function processSingleBytes(file, ext, label) {
+        const arrayBuffer = await file.arrayBuffer();
+        const bytes = Array.from(new Uint8Array(arrayBuffer));
+        const result = await invoke('process_pasted_bytes', {
+            data: bytes,
+            extension: ext,
+            fileName: label
+        });
+        return result.blocks || [];
+    }
+
+    async function handlePastedFiles(files) {
+        const validFiles = files
+            .map((file, i) => ({ file, ext: detectExtension(file), idx: i }))
+            .filter((entry) => entry.ext !== null);
+
+        if (validFiles.length === 0) {
+            statusEl.innerText = "កំហុស៖ មិនគាំទ្រប្រភេទទិន្នន័យដែលបានផាត់សម្រាប់ការវិភាគទេ។";
+            return;
+        }
+
+        const pdfFiles = validFiles.filter((entry) => entry.ext === 'pdf');
+        const imageFiles = validFiles.filter((entry) => entry.ext !== 'pdf');
+
+        if (imageFiles.length > 0) {
+            if (!appendBatchCheckbox.checked) {
+                imageItems.forEach(revokeBlobIfNeeded);
+                imageItems = [];
+            }
+
+            const startCount = imageItems.length;
+            const combinedBlocks = appendBatchCheckbox.checked ? [...currentBlocks] : [];
+
+            for (let i = 0; i < imageFiles.length; i++) {
+                const { file, ext } = imageFiles[i];
+                const label = file.name || `Pasted Image #${startCount + i + 1} (.${ext})`;
+                const blobUrl = URL.createObjectURL(file);
+
+                statusEl.innerText = `កំពុងវិភាគរូបភាពទី ${i + 1} / ${imageFiles.length} (${label})...`;
+                const blocks = await processSingleBytes(file, ext, label);
+
+                const taggedBlocks = blocks.map((b) => ({
+                    ...b,
+                    content: imageFiles.length > 1 || appendBatchCheckbox.checked
+                        ? `[${label}] ${b.content || ''}`
+                        : (b.content || '')
+                }));
+
+                imageItems.push({
+                    src: blobUrl,
+                    label,
+                    isBlobUrl: true,
+                    blocks
+                });
+                combinedBlocks.push(...taggedBlocks);
+            }
+
+            activeImageIndex = appendBatchCheckbox.checked
+                ? startCount
+                : 0;
+            viewMode = 'images';
+            renderSourcePreview();
+            renderBlocks(combinedBlocks);
+            statusEl.innerText = `បានវិភាគរូបភាព ${imageFiles.length} សន្លឹកដោយជោគជ័យ។`;
+        }
+
+        if (pdfFiles.length > 0) {
+            const { file, ext } = pdfFiles[0];
+            const label = file.name || 'Pasted PDF';
+            const blobUrl = URL.createObjectURL(file);
+
+            if (pdfPreviewState && pdfPreviewState.isBlobUrl) {
+                URL.revokeObjectURL(pdfPreviewState.src);
+            }
+            pdfPreviewState = { src: blobUrl, label, isBlobUrl: true };
+            viewMode = 'pdf';
+            renderSourcePreview();
+
+            statusEl.innerText = `កំពុងដំណើរការវិភាគឯកសារ PDF (${label})...`;
+            const blocks = await processSingleBytes(file, ext, label);
+            renderBlocks(blocks);
+            statusEl.innerText = "ការវិភាគ PDF បានសម្រេចជោគជ័យ។";
+        }
+    }
+
+    window.addEventListener('paste', async (event) => {
+        const files = extractClipboardFiles(event.clipboardData);
+        if (files.length > 0) {
+            event.preventDefault();
+            pasteZone.classList.add('active');
+            setTimeout(() => pasteZone.classList.remove('active'), 300);
+            try {
+                await handlePastedFiles(files);
+            } catch (err) {
+                statusEl.innerText = "កំហុស៖ " + err;
+            }
+        }
+    });
 
     window.openDocument = async function() {
         try {
-            // Open native file selector dialog via Tauri plugin
             const selected = await open({
-                multiple: false,
+                multiple: true,
                 filters: [{
                     name: 'Supported Documents',
                     extensions: ['pdf', 'docx', 'png', 'jpg', 'jpeg', 'tiff']
@@ -85,26 +863,90 @@
             });
 
             if (!selected) {
-                document.getElementById('status').innerText = "អ្នកមិនបានជ្រើសរើសឯកសារណាមួយឡើយ។";
+                statusEl.innerText = "អ្នកមិនបានជ្រើសរើសឯកសារណាមួយឡើយ។";
                 return;
             }
 
-            document.getElementById('status').innerText = "កំពុងដំណើរការវិភាគ...";
+            const paths = Array.isArray(selected) ? selected : [selected];
+            if (paths.length === 0) return;
 
-            // Invoke backend processing with the chosen file path string
-            const result = await invoke('process_document_flow', { filePath: selected });
+            const imageExtList = ['.png', '.jpg', '.jpeg', '.tiff', '.tif'];
+            const imgPaths = paths.filter((p) => imageExtList.some((ext) => p.toLowerCase().endsWith(ext)));
 
-            document.getElementById('status').innerText = "ការវិភាគបានសម្រេចជោគជ័យ។";
-            renderBlocks(result.blocks);
+            if (imgPaths.length > 0 && paths.length === imgPaths.length) {
+                if (!appendBatchCheckbox.checked) {
+                    imageItems.forEach(revokeBlobIfNeeded);
+                    imageItems = [];
+                }
+                const startCount = imageItems.length;
+                const combinedBlocks = appendBatchCheckbox.checked ? [...currentBlocks] : [];
+
+                for (let i = 0; i < imgPaths.length; i++) {
+                    const p = imgPaths[i];
+                    const assetUrl = typeof convertFileSrc === 'function' ? convertFileSrc(p) : p;
+                    const label = p.split(/[\\/]/).pop() || p;
+                    statusEl.innerText = `កំពុងវិភាគរូបភាពទី ${i + 1} / ${imgPaths.length} (${label})...`;
+                    const result = await invoke('process_document_flow', { filePath: p });
+                    const blocks = result.blocks || [];
+
+                    imageItems.push({
+                        src: assetUrl,
+                        label,
+                        isBlobUrl: false,
+                        blocks
+                    });
+                    combinedBlocks.push(...blocks);
+                }
+
+                activeImageIndex = startCount;
+                viewMode = 'images';
+                renderSourcePreview();
+                renderBlocks(combinedBlocks);
+                statusEl.innerText = `បានវិភាគរូបភាព ${imgPaths.length} សន្លឹកដោយជោគជ័យ។`;
+                return;
+            }
+
+            const firstPath = paths[0];
+            const lower = firstPath.toLowerCase();
+            const assetUrl = typeof convertFileSrc === 'function' ? convertFileSrc(firstPath) : firstPath;
+            if (lower.endsWith('.pdf')) {
+                if (pdfPreviewState && pdfPreviewState.isBlobUrl) {
+                    URL.revokeObjectURL(pdfPreviewState.src);
+                }
+                pdfPreviewState = { src: assetUrl, label: firstPath, isBlobUrl: false };
+                viewMode = 'pdf';
+                renderSourcePreview();
+            } else if (imageExtList.some((ext) => lower.endsWith(ext))) {
+                const label = firstPath.split(/[\\/]/).pop() || firstPath;
+                imageItems.push({ src: assetUrl, label, isBlobUrl: false, blocks: [] });
+                activeImageIndex = imageItems.length - 1;
+                viewMode = 'images';
+                renderSourcePreview();
+            } else {
+                viewMode = 'none';
+                renderSourcePreview();
+            }
+
+            statusEl.innerText = "កំពុងដំណើរការវិភាគ...";
+            const result = await invoke('process_document_flow', { filePath: firstPath });
+            if (viewMode === 'images' && activeImageIndex >= 0) {
+                imageItems[activeImageIndex].blocks = result.blocks || [];
+            }
+
+            statusEl.innerText = "ការវិភាគបានសម្រេចជោគជ័យ។";
+            renderBlocks(result.blocks || []);
         } catch (err) {
-            document.getElementById('status').innerText = "កំហុស៖ " + err;
+            statusEl.innerText = "កំហុស៖ " + err;
         }
     };
 
     function renderBlocks(blocks) {
+        currentBlocks = Array.isArray(blocks) ? blocks : [];
+        copyAllBtn.disabled = currentBlocks.length === 0;
+
         const container = document.getElementById('preview');
         container.innerHTML = '';
-        blocks.forEach((b, idx) => {
+        currentBlocks.forEach((b, idx) => {
             const div = document.createElement('div');
             div.className = 'block-item';
 
