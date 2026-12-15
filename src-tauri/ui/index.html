@@ -31,8 +31,8 @@
         }
         @font-face {
             font-family: 'Hanuman Local';
-            src: url('./fonts/Hanuman-Regular.woff2') format('woff2'),
-            url('./fonts/Hanuman-Regular.ttf') format('truetype');
+            src: url('./fonts/KantumruyPro-Regular.woff2') format('woff2'),
+            url('./fonts/KantumruyPro-Regular.ttf') format('truetype');
             font-weight: 400;
             font-style: normal;
             font-display: swap;
@@ -49,7 +49,7 @@
         :root {
             --font-google-sans: 'Google Sans Local', 'Google Sans', 'Siemreap Local', 'Siemreap', 'Khmer OS Siemreap', 'Khmer OS Battambang', 'Leelawadee UI', 'Khmer UI', 'Segoe UI', sans-serif;
             --font-siemreap: 'Siemreap Local', 'Siemreap', 'Khmer OS Siemreap', 'Google Sans Local', 'Khmer OS Battambang', 'Leelawadee UI', sans-serif;
-            --font-hanuman: 'Hanuman Local', 'Hanuman', 'Khmer OS Muol', 'Khmer OS', 'Google Sans Local', serif;
+            --font-hanuman: 'KantumruyPro Local', 'KantumruyPro', 'Khmer OS Muol', 'Khmer OS', 'Google Sans Local', serif;
             --font-battambang: 'Battambang Local', 'Battambang', 'Khmer OS Battambang', 'Google Sans Local', 'Khmer OS Siemreap', sans-serif;
             --font-system-khmer: 'Khmer OS Siemreap', 'Khmer OS Battambang', 'Leelawadee UI', 'Khmer UI', 'Segoe UI', sans-serif;
             --font-mono-khmer: ui-monospace, 'Cascadia Code', Consolas, 'Siemreap Local', 'Khmer OS Siemreap', monospace;
@@ -285,6 +285,25 @@
             font-size: 11px;
             font-weight: normal;
             color: #475569;
+        }
+        .source-banner {
+            display: none;
+            align-items: center;
+            justify-content: space-between;
+            gap: 8px;
+            padding: 7px 10px;
+            margin-bottom: 8px;
+            background: #eff6ff;
+            border: 1px solid #bfdbfe;
+            border-radius: 6px;
+            color: #1e3a8a;
+            font-size: 13px;
+            font-weight: 600;
+            user-select: none;
+            -webkit-user-select: none;
+        }
+        .source-banner.visible {
+            display: flex;
         }
         .image-nav-bar {
             display: flex;
@@ -566,6 +585,15 @@
 
             <div class="section-card">
                 <h2 class="section-title">ពុម្ពអក្សរ និងការកំណត់ (Font & Settings)</h2>
+                <label class="font-control">
+                    <span>ភាសា OCR (OCR Lang):</span>
+                    <select id="ocrLangSelect" class="font-select" onchange="changeOcrLang(this.value)">
+                        <option value="khm+eng" selected>Khmer + English (khm+eng)</option>
+                        <option value="khm">Khmer Only (khm)</option>
+                        <option value="eng">English Only (eng)</option>
+                    </select>
+                </label>
+
                 <div class="settings-stack">
                     <label class="font-control">
                         <span>ពុម្ពអក្សរ (Font):</span>
@@ -629,6 +657,8 @@
                     📄 ចម្លងអត្ថបទទាំងអស់ (គ្មានលេខជួរ)
                 </button>
             </div>
+
+            <div id="sourceBanner" class="source-banner" aria-live="polite"></div>
 
             <div class="preview-box" id="preview">
                 <div style="color: #94a3b8;">គ្មានឯកសារត្រូវបានផ្ទុកឡើងនៅឡើយទេ។</div>
@@ -729,6 +759,53 @@
     let currentBlocks = [];
     let lightboxZoom = 1.0;
 
+    const ocrLangSelect = document.getElementById('ocrLangSelect');
+    const OCR_LANG_STORAGE_KEY = 'khmer_doc_analyzer_ocr_lang';
+
+    function getSelectedOcrLang() {
+        return ocrLangSelect?.value || 'khm+eng';
+    }
+
+    window.changeOcrLang = function(langValue) {
+        const normalized = ['khm+eng', 'khm', 'eng'].includes(langValue) ? langValue : 'khm+eng';
+        ocrLangSelect.value = normalized;
+        try {
+            localStorage.setItem(OCR_LANG_STORAGE_KEY, normalized);
+        } catch (_) {}
+        statusEl.innerText = `បានកំណត់ភាសា OCR ទៅជា៖ ${normalized}`;
+    };
+
+    (function initSavedOcrLang() {
+        try {
+            const saved = localStorage.getItem(OCR_LANG_STORAGE_KEY);
+            if (saved && ['khm+eng', 'khm', 'eng'].includes(saved)) {
+                ocrLangSelect.value = saved;
+            }
+        } catch (_) {}
+    })();
+
+    const sourceBanner = document.getElementById('sourceBanner');
+    let currentSourceLabel = '';
+
+    function setSourceBanner(label) {
+        currentSourceLabel = label || '';
+        if (currentSourceLabel) {
+            sourceBanner.innerText = `📄 ឯកសារប្រភព៖ ${currentSourceLabel}`;
+            sourceBanner.classList.add('visible');
+        } else {
+            sourceBanner.innerText = '';
+            sourceBanner.classList.remove('visible');
+        }
+    }
+
+    window.showBlocksForActiveImage = function() {
+        if (activeImageIndex < 0 || activeImageIndex >= imageItems.length) return;
+        const item = imageItems[activeImageIndex];
+        setSourceBanner(item.label);
+        renderBlocks(item.blocks || []);
+        statusEl.innerText = `កំពុងបង្ហាញអត្ថបទសម្រាប់រូបភាពទី ${activeImageIndex + 1}: ${item.label}`;
+    };
+
     function revokeBlobIfNeeded(item) {
         if (item && item.isBlobUrl && item.src) {
             URL.revokeObjectURL(item.src);
@@ -746,6 +823,8 @@
         }
         document.getElementById('preview').innerHTML = '<div style="color: #94a3b8;">គ្មានឯកសារត្រូវបានផ្ទុកឡើងនៅឡើយទេ។</div>';
         renderSourcePreview();
+        setSourceBanner('');
+
         statusEl.innerText = "បានសម្អាតបញ្ជីរូបភាព។";
     }
     window.clearGallery = clearGallery;
@@ -1012,7 +1091,8 @@
         const result = await invoke('process_pasted_bytes', {
             data: bytes,
             extension: ext,
-            fileName: label
+            fileName: label,
+            ocrLang: getSelectedOcrLang()
         });
         return result.blocks || [];
     }
@@ -1049,9 +1129,7 @@
 
                 const taggedBlocks = blocks.map((b) => ({
                     ...b,
-                    content: imageFiles.length > 1 || appendBatchCheckbox.checked
-                        ? `[${label}] ${b.content || ''}`
-                        : (b.content || '')
+                    content: b.content || ''
                 }));
 
                 imageItems.push({
@@ -1181,7 +1259,10 @@
             }
 
             statusEl.innerText = "កំពុងដំណើរការវិភាគ...";
-            const result = await invoke('process_document_flow', { filePath: firstPath });
+            const result = await invoke('process_document_flow', {
+                filePath: p,
+                ocrLang: getSelectedOcrLang()
+            });
             if (viewMode === 'images' && activeImageIndex >= 0) {
                 imageItems[activeImageIndex].blocks = result.blocks || [];
             }

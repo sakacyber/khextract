@@ -11,11 +11,12 @@ use tauri::{command, AppHandle};
 async fn process_document_flow(
     app: AppHandle,
     file_path: String,
+    ocr_lang: Option<String>,
 ) -> Result<serde_json::Value, String> {
     let path = PathBuf::from(file_path);
     let _ocr_cfg = ocr_env::resolve_tesseract(Some(&app))?;
 
-    let doc = parser::parse_document(&path, Some(&app))?;
+    let doc = parser::parse_document(&path, Some(&app), ocr_lang.as_deref())?;
 
     serde_json::to_value(&doc).map_err(|e| format!("JSON Serialization Error: {}", e))
 }
@@ -26,6 +27,7 @@ async fn process_pasted_bytes(
     data: Vec<u8>,
     extension: String,
     file_name: Option<String>,
+    ocr_lang: Option<String>,
 ) -> Result<serde_json::Value, String> {
     if data.is_empty() {
         return Err("ទិន្នន័យដែលបានផាត់ (Pasted data) ទទេ។".to_string());
@@ -50,7 +52,7 @@ async fn process_pasted_bytes(
     fs::write(&temp_path, &data)
         .map_err(|e| format!("បរាជ័យក្នុងការបង្កើតឯកសារបណ្តោះអាសន្ន៖ {}", e))?;
 
-    let parse_result = parser::parse_document(&temp_path, Some(&app));
+    let parse_result = parser::parse_document(&temp_path, Some(&app), ocr_lang.as_deref());
     let _ = fs::remove_file(&temp_path);
 
     let doc = parse_result?;
