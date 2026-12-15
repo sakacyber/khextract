@@ -9,8 +9,8 @@ pub struct TesseractConfig {
     pub tessdata_dir: Option<PathBuf>,
 }
 
-fn has_khmer_traineddata(dir: &Path) -> bool {
-    dir.join("khm.traineddata").is_file()
+fn has_traineddata(dir: &Path, lang: &str) -> bool {
+    dir.join(format!("{}.traineddata", lang)).is_file()
 }
 
 fn find_tessdata_near(base_dir: &Path) -> Option<PathBuf> {
@@ -25,14 +25,13 @@ fn find_tessdata_near(base_dir: &Path) -> Option<PathBuf> {
             .unwrap_or_default(),
     ];
 
-    candidates.into_iter().find(|c| has_khmer_traineddata(c))
+    candidates.into_iter().find(|c| has_traineddata(c, "khm"))
 }
 
 pub fn resolve_tesseract(app: Option<&AppHandle>) -> Result<TesseractConfig, String> {
     let mut exe_candidates: Vec<PathBuf> = Vec::new();
     let mut dir_candidates: Vec<PathBuf> = Vec::new();
 
-    // 1. Tauri bundled resource directory ($RESOURCE)
     if let Some(handle) = app {
         if let Ok(res_exe) = handle
             .path()
@@ -51,7 +50,6 @@ pub fn resolve_tesseract(app: Option<&AppHandle>) -> Result<TesseractConfig, Str
         }
     }
 
-    // 2. Executable directory (portable layout: app.exe next to tesseract/ or tessdata/)
     if let Ok(current_exe) = std::env::current_exe() {
         if let Some(exe_dir) = current_exe.parent() {
             exe_candidates.push(exe_dir.join("tesseract").join("tesseract.exe"));
@@ -62,7 +60,6 @@ pub fn resolve_tesseract(app: Option<&AppHandle>) -> Result<TesseractConfig, Str
         }
     }
 
-    // 3. Common Windows installation paths
     exe_candidates.push(PathBuf::from(r"C:\Program Files\Tesseract-OCR\tesseract.exe"));
     exe_candidates.push(PathBuf::from(r"C:\Program Files (x86)\Tesseract-OCR\tesseract.exe"));
     dir_candidates.push(PathBuf::from(r"C:\Program Files\Tesseract-OCR"));
@@ -89,9 +86,9 @@ pub fn resolve_tesseract(app: Option<&AppHandle>) -> Result<TesseractConfig, Str
     if tessdata_dir.is_none() {
         if let Ok(env_prefix) = std::env::var("TESSDATA_PREFIX") {
             let p = PathBuf::from(env_prefix);
-            if has_khmer_traineddata(&p) {
+            if has_traineddata(&p, "khm") {
                 tessdata_dir = Some(p);
-            } else if has_khmer_traineddata(&p.join("tessdata")) {
+            } else if has_traineddata(&p.join("tessdata"), "khm") {
                 tessdata_dir = Some(p.join("tessdata"));
             }
         }
@@ -103,11 +100,30 @@ pub fn resolve_tesseract(app: Option<&AppHandle>) -> Result<TesseractConfig, Str
     })
 }
 
-pub fn run_khmer_ocr(app: Option<&AppHandle>, image_path: &Path) -> Result<String, String> {
-    let cfg = resolve_tesseract(app)?;
+fn select_ocr_languages(tessdata_dir: Option<&Path>) -> String {
+    match tessdata_dir {
+        Some(dir) if has_traineddata(dir, "khm") && has_traineddata(dir, "eng") => {
+            "khm+eng".to_string()
+        }
+        _ => "khm".to_string(),
+    }
+}
 
+fn execute_tesseract(
+    cfg: &TesseractConfig,
+    image_path: &Path,
+    langs: &str,
+) -> Result<String, String> {
     let mut cmd = Command::new(&cfg.exe_path);
-    cmd.arg(image_path).arg("stdout").arg("-l").arg("khm");
+    // --psm 3 (auto page segmentation) & preserve_interword_spaces=1 help mixed Khmer/English lines
+    cmd.arg(image_path)
+        .arg("stdout")
+        .arg("-l")
+        .arg(langs)
+        .arg("--psm")
+        .arg("3")
+        .arg("-c")
+        .arg("preserve_interword_spaces=1");
 
     if let Some(ref td) = cfg.tessdata_dir {
         cmd.arg("--tessdata-dir").arg(td);
@@ -128,4 +144,43 @@ pub fn run_khmer_ocr(app: Option<&AppHandle>, image_path: &Path) -> Result<Strin
     }
 
     Ok(String::from_utf8_lossy(&output.stdout).to_string())
+}
+
+fn normalize_ocr_lang(requested: Option<&str>, tessdata_dir: Option<&Path>) -> String {
+    match requested.map(|s| s.trim().to_lowercase()).as_deref() {
+        Some("khm") => "khm".to_string(),
+        Some("eng") => "eng".to_string(),
+        Some("khm+eng") | Some("eng+khm") => {
+            if let Some(dir) = tessdata_dir {
+                if has_traineddata(dir, "khm") && has_traineddata(dir, "eng") {
+                    return "khm+eng".to_string();
+                }
+            }
+            "khm+eng".to_string()
+        }
+        _ => match tessdata_dir {
+            Some(dir) if has_traineddata(dir, "khm") && has_traineddata(dir, "eng") => {
+                "khm+eng".to_string()
+            }
+            _ => "khm".to_string(),
+        },
+    }
+}
+
+pub fn run_khmer_ocr(
+    app: Option<&AppHandle>,
+    image_path: &Path,
+    ocr_lang: Option<&str>,
+) -> Result<String, String> {
+    let cfg = resolve_tesseract(app)?;
+    let chosen_lang = normalize_ocr_lang(ocr_lang, cfg.tessdata_dir.as_deref());
+
+    match execute_tesseract(&cfg, image_path, &chosen_lang) {
+        Ok(text) => Ok(text),
+        Err(err) if chosen_lang == "khm+eng" => {
+            // Fallback to khm-only if eng.traineddata is unavailable on a target PC
+            execute_tesseract(&cfg, image_path, "khm").map_err(|_| err)
+        }
+        Err(err) => Err(err),
+    }
 }

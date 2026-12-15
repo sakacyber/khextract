@@ -8,7 +8,11 @@ use tauri::AppHandle;
 
 const IMAGE_EXTENSIONS: [&str; 5] = ["png", "jpg", "jpeg", "tif", "tiff"];
 
-pub fn parse_document(path: &Path, app: Option<&AppHandle>) -> Result<Document, String> {
+pub fn parse_document(
+    path: &Path,
+    app: Option<&AppHandle>,
+    ocr_lang: Option<&str>,
+) -> Result<Document, String> {
     if !path.is_file() {
         return Err(format!("រកមិនឃើញឯកសារ៖ {}", path.display()));
     }
@@ -20,18 +24,22 @@ pub fn parse_document(path: &Path, app: Option<&AppHandle>) -> Result<Document, 
         .unwrap_or_default();
 
     if IMAGE_EXTENSIONS.contains(&ext.as_str()) {
-        let ocr_text = ocr_env::run_khmer_ocr(app, path)?;
+        let ocr_text = ocr_env::run_khmer_ocr(app, path, ocr_lang)?;
         return Ok(text_to_document(&ocr_text));
     }
 
     match ext.as_str() {
-        "pdf" => parse_pdf_with_ocr_fallback(path, app),
+        "pdf" => parse_pdf_with_ocr_fallback(path, app, ocr_lang),
         "docx" => parse_docx(path),
         _ => Err(format!("មិនគាំទ្រប្រភេទឯកសារ៖ .{}", ext)),
     }
 }
 
-fn parse_pdf_with_ocr_fallback(path: &Path, app: Option<&AppHandle>) -> Result<Document, String> {
+fn parse_pdf_with_ocr_fallback(
+    path: &Path,
+    app: Option<&AppHandle>,
+    ocr_lang: Option<&str>,
+) -> Result<Document, String> {
     // 1. Attempt native PDF text extraction first
     let extracted_result = pdf_extract::extract_text(path);
 
@@ -44,7 +52,7 @@ fn parse_pdf_with_ocr_fallback(path: &Path, app: Option<&AppHandle>) -> Result<D
 
     // 2. Scanned or image-only PDF fallback: render pages to PNG via pdftoppm (if available)
     // and run Khmer OCR on each rendered page image.
-    match ocr_scanned_pdf_pages(path, app) {
+    match ocr_scanned_pdf_pages(path, app, ocr_lang) {
         Ok(ocr_doc) => Ok(ocr_doc),
         Err(ocr_err) => {
             if let Err(pdf_err) = extracted_result {
@@ -62,7 +70,11 @@ fn parse_pdf_with_ocr_fallback(path: &Path, app: Option<&AppHandle>) -> Result<D
     }
 }
 
-fn ocr_scanned_pdf_pages(pdf_path: &Path, app: Option<&AppHandle>) -> Result<Document, String> {
+fn ocr_scanned_pdf_pages(
+    pdf_path: &Path,
+    app: Option<&AppHandle>,
+    ocr_lang: Option<&str>,
+) -> Result<Document, String> {
     let work_dir = std::env::temp_dir().join(format!(
         "khmer_pdf_ocr_{}_{}",
         std::process::id(),
@@ -114,7 +126,7 @@ fn ocr_scanned_pdf_pages(pdf_path: &Path, app: Option<&AppHandle>) -> Result<Doc
                     page_number: 0,
                 });
 
-                let page_text = ocr_env::run_khmer_ocr(app, img_path)?;
+                let page_text = ocr_env::run_khmer_ocr(app, img_path, ocr_lang)?;
                 let page_doc = text_to_document(&page_text);
                 blocks.extend(page_doc.blocks);
             }
