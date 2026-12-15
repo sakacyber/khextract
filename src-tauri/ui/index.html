@@ -4,123 +4,265 @@
     <meta charset="UTF-8">
     <title>KhmerDoc Analyzer</title>
     <style>
-        @import url('https://fonts.googleapis.com/css2?family=Google+Sans:wght@400;500;700&family=Siemreap&family=Hanuman:wght@400;700&family=Battambang:wght@400;700&display=swap');
+        /* Local bundled fonts first (works offline in Tauri bundles & portable builds) */
+        @font-face {
+            font-family: 'Google Sans Local';
+            src: url('./fonts/GoogleSans-Regular.woff2') format('woff2'),
+            url('./fonts/GoogleSans-Regular.ttf') format('truetype');
+            font-weight: 400;
+            font-style: normal;
+            font-display: swap;
+        }
+        @font-face {
+            font-family: 'Google Sans Local';
+            src: url('./fonts/GoogleSans-Bold.woff2') format('woff2'),
+            url('./fonts/GoogleSans-Bold.ttf') format('truetype');
+            font-weight: 700;
+            font-style: normal;
+            font-display: swap;
+        }
+        @font-face {
+            font-family: 'Siemreap Local';
+            src: url('./fonts/Siemreap-Regular.woff2') format('woff2'),
+            url('./fonts/Siemreap-Regular.ttf') format('truetype');
+            font-weight: 400;
+            font-style: normal;
+            font-display: swap;
+        }
+        @font-face {
+            font-family: 'Hanuman Local';
+            src: url('./fonts/Hanuman-Regular.woff2') format('woff2'),
+            url('./fonts/Hanuman-Regular.ttf') format('truetype');
+            font-weight: 400;
+            font-style: normal;
+            font-display: swap;
+        }
+        @font-face {
+            font-family: 'Battambang Local';
+            src: url('./fonts/Battambang-Regular.woff2') format('woff2'),
+            url('./fonts/Battambang-Regular.ttf') format('truetype');
+            font-weight: 400;
+            font-style: normal;
+            font-display: swap;
+        }
 
         :root {
-            --app-font-family: 'Google Sans', 'Siemreap', 'Hanuman', 'Khmer OS Battambang', 'Segoe UI', sans-serif;
+            --font-google-sans: 'Google Sans Local', 'Google Sans', 'Siemreap Local', 'Siemreap', 'Khmer OS Siemreap', 'Khmer OS Battambang', 'Leelawadee UI', 'Khmer UI', 'Segoe UI', sans-serif;
+            --font-siemreap: 'Siemreap Local', 'Siemreap', 'Khmer OS Siemreap', 'Google Sans Local', 'Khmer OS Battambang', 'Leelawadee UI', sans-serif;
+            --font-hanuman: 'Hanuman Local', 'Hanuman', 'Khmer OS Muol', 'Khmer OS', 'Google Sans Local', serif;
+            --font-battambang: 'Battambang Local', 'Battambang', 'Khmer OS Battambang', 'Google Sans Local', 'Khmer OS Siemreap', sans-serif;
+            --font-system-khmer: 'Khmer OS Siemreap', 'Khmer OS Battambang', 'Leelawadee UI', 'Khmer UI', 'Segoe UI', sans-serif;
+            --font-mono-khmer: ui-monospace, 'Cascadia Code', Consolas, 'Siemreap Local', 'Khmer OS Siemreap', monospace;
+
+            --app-font-family: var(--font-google-sans);
+        }
+
+        * {
+            box-sizing: border-box;
         }
 
         body {
             font-family: var(--app-font-family);
-            background-color: #f4f6f9;
-            color: #2c3e50;
+            background-color: #f1f5f9;
+            color: #1e293b;
             margin: 0;
-            padding: 20px;
+            padding: 18px;
         }
-        .container {
-            max-width: 960px;
-            margin: auto;
-            background: white;
-            padding: 25px;
-            border-radius: 8px;
-            box-shadow: 0 4px 12px rgba(0,0,0,0.05);
+
+        .app-shell {
+            max-width: 1320px;
+            margin: 0 auto;
+            background: #ffffff;
+            border-radius: 10px;
+            box-shadow: 0 6px 20px rgba(15, 23, 42, 0.06);
+            overflow: hidden;
         }
-        h1 {
-            color: #1a5276;
-            font-size: 24px;
-            margin-top: 0;
-        }
-        .toolbar {
+
+        .app-header {
+            padding: 16px 22px;
+            border-bottom: 1px solid #e2e8f0;
             display: flex;
+            justify-content: space-between;
+            align-items: center;
             flex-wrap: wrap;
             gap: 10px;
-            align-items: center;
+            background: #f8fafc;
         }
-        .btn {
-            background-color: #2980b9;
-            color: white;
-            padding: 10px 18px;
-            border: none;
-            border-radius: 4px;
-            cursor: pointer;
-            font-size: 15px;
-            font-family: inherit;
+
+        .app-title-group h1 {
+            color: #0f172a;
+            font-size: 21px;
+            margin: 0;
         }
-        .btn:hover:not(:disabled) { background-color: #1f618d; }
-        .btn:disabled {
-            background-color: #bdc3c7;
-            cursor: not-allowed;
-        }
-        .btn-paste {
-            background-color: #16a085;
-        }
-        .btn-paste:hover:not(:disabled) { background-color: #117a65; }
-        .btn-copy {
-            background-color: #8e44ad;
-        }
-        .btn-copy:hover:not(:disabled) { background-color: #732d91; }
-        .btn-secondary {
-            background-color: #475569;
-            color: white;
-            padding: 6px 12px;
-            border: none;
-            border-radius: 4px;
-            cursor: pointer;
+
+        .app-title-group p {
+            margin: 2px 0 0;
             font-size: 13px;
+            color: #475569;
+        }
+
+        .status-pill {
+            font-size: 13px;
+            font-weight: 500;
+            color: #b45309;
+            background: #fef3c7;
+            border: 1px solid #fde68a;
+            padding: 6px 12px;
+            border-radius: 999px;
+        }
+
+        .workspace-grid {
+            display: grid;
+            grid-template-columns: minmax(360px, 0.95fr) minmax(420px, 1.25fr);
+            min-height: calc(100vh - 125px);
+        }
+
+        @media (max-width: 900px) {
+            .workspace-grid {
+                grid-template-columns: 1fr;
+            }
+        }
+
+        .left-pane {
+            padding: 18px;
+            border-right: 1px solid #e2e8f0;
+            background: #ffffff;
+            display: flex;
+            flex-direction: column;
+            gap: 14px;
+            overflow-y: auto;
+        }
+
+        @media (max-width: 900px) {
+            .left-pane {
+                border-right: none;
+                border-bottom: 1px solid #e2e8f0;
+            }
+        }
+
+        .right-pane {
+            padding: 18px;
+            background: #fcfcfd;
+            display: flex;
+            flex-direction: column;
+            gap: 12px;
+        }
+
+        .section-card {
+            border: 1px solid #e2e8f0;
+            border-radius: 8px;
+            padding: 12px 14px;
+            background: #f8fafc;
+        }
+
+        .section-title {
+            font-size: 14px;
+            font-weight: 700;
+            color: #1e3a8a;
+            margin: 0 0 10px;
+        }
+
+        .action-row {
+            display: flex;
+            flex-wrap: wrap;
+            gap: 8px;
+        }
+
+        .btn {
+            background-color: #2563eb;
+            color: white;
+            padding: 9px 14px;
+            border: none;
+            border-radius: 6px;
+            cursor: pointer;
+            font-size: 14px;
             font-family: inherit;
         }
-        .btn-secondary:hover:not(:disabled) { background-color: #334155; }
-        .btn-secondary:disabled {
+        .btn:hover:not(:disabled) { background-color: #1d4ed8; }
+        .btn:disabled {
             background-color: #cbd5e1;
             color: #64748b;
             cursor: not-allowed;
         }
-        .options-bar {
-            margin-top: 12px;
+        .btn-paste {
+            background-color: #0d9488;
+        }
+        .btn-paste:hover:not(:disabled) { background-color: #0f766e; }
+        .btn-copy {
+            background-color: #7c3aed;
+        }
+        .btn-copy:hover:not(:disabled) { background-color: #6d28d9; }
+        .btn-secondary {
+            background-color: #475569;
+            color: white;
+            padding: 6px 10px;
+            border: none;
+            border-radius: 5px;
+            cursor: pointer;
+            font-size: 12px;
+            font-family: inherit;
+        }
+        .btn-secondary:hover:not(:disabled) { background-color: #334155; }
+        .btn-secondary:disabled {
+            background-color: #e2e8f0;
+            color: #94a3b8;
+            cursor: not-allowed;
+        }
+
+        .settings-stack {
             display: flex;
-            flex-wrap: wrap;
-            align-items: center;
-            gap: 16px;
-            font-size: 14px;
+            flex-direction: column;
+            gap: 9px;
+            font-size: 13px;
         }
+
         .font-control {
-            display: inline-flex;
+            display: flex;
             align-items: center;
-            gap: 6px;
+            justify-content: space-between;
+            gap: 8px;
         }
+
         .font-select {
+            flex: 1;
+            max-width: 240px;
             font-family: var(--app-font-family);
-            font-size: 14px;
-            padding: 5px 10px;
+            font-size: 13px;
+            padding: 6px 8px;
             border: 1px solid #cbd5e1;
-            border-radius: 4px;
+            border-radius: 5px;
             background-color: #ffffff;
-            color: #1e293b;
+            color: #0f172a;
             cursor: pointer;
         }
-        .font-select:focus {
-            outline: 2px solid #2980b9;
-            border-color: #2980b9;
+
+        .setting-toggle {
+            display: flex;
+            align-items: flex-start;
+            gap: 8px;
+            line-height: 1.45;
+            cursor: pointer;
         }
+
         .paste-box {
-            margin-top: 12px;
-            padding: 14px;
-            border: 2px dashed #7f8c8d;
-            border-radius: 6px;
+            padding: 12px;
+            border: 2px dashed #94a3b8;
+            border-radius: 8px;
             background-color: #f8fafc;
-            color: #34495e;
+            color: #334155;
             text-align: center;
+            font-size: 13px;
             cursor: pointer;
         }
         .paste-box:focus, .paste-box.active {
-            border-color: #16a085;
-            background-color: #e8f8f5;
+            border-color: #0d9488;
+            background-color: #f0fdfa;
             outline: none;
         }
+
         .source-preview-panel {
-            margin-top: 16px;
             border: 1px solid #cbd5e1;
-            border-radius: 6px;
+            border-radius: 8px;
             padding: 12px;
             background: #f8fafc;
             display: none;
@@ -133,13 +275,14 @@
             justify-content: space-between;
             align-items: center;
             flex-wrap: wrap;
-            gap: 8px;
-            font-weight: bold;
-            color: #1a5276;
-            margin-bottom: 10px;
+            gap: 6px;
+            font-weight: 700;
+            font-size: 13px;
+            color: #1e3a8a;
+            margin-bottom: 8px;
         }
         .source-preview-hint {
-            font-size: 12px;
+            font-size: 11px;
             font-weight: normal;
             color: #475569;
         }
@@ -148,21 +291,22 @@
             justify-content: space-between;
             align-items: center;
             flex-wrap: wrap;
-            gap: 10px;
-            padding: 8px 10px;
+            gap: 8px;
+            padding: 7px 9px;
             margin-bottom: 10px;
-            background: #eef2f6;
-            border-radius: 4px;
+            background: #e2e8f0;
+            border-radius: 6px;
         }
         .image-nav-buttons {
             display: flex;
             align-items: center;
-            gap: 8px;
+            gap: 6px;
+            flex-wrap: wrap;
         }
         .image-counter {
-            font-size: 13px;
-            font-weight: bold;
-            color: #1e293b;
+            font-size: 12px;
+            font-weight: 700;
+            color: #0f172a;
         }
         .thumbnail-strip {
             display: flex;
@@ -174,7 +318,7 @@
         }
         .thumb-chip {
             border: 2px solid transparent;
-            border-radius: 4px;
+            border-radius: 5px;
             padding: 2px;
             background: white;
             cursor: pointer;
@@ -183,15 +327,15 @@
             flex-direction: column;
             align-items: center;
             gap: 3px;
-            max-width: 110px;
+            max-width: 100px;
         }
         .thumb-chip.active {
-            border-color: #2980b9;
+            border-color: #2563eb;
             background: #eff6ff;
         }
         .thumb-chip img {
-            width: 72px;
-            height: 52px;
+            width: 68px;
+            height: 48px;
             object-fit: cover;
             border-radius: 3px;
             display: block;
@@ -202,44 +346,122 @@
             white-space: nowrap;
             overflow: hidden;
             text-overflow: ellipsis;
-            max-width: 104px;
+            max-width: 94px;
         }
         .source-preview-panel img.preview-thumb {
             max-width: 100%;
-            max-height: 360px;
+            max-height: 300px;
             display: block;
             margin: auto;
-            border-radius: 4px;
+            border-radius: 6px;
             cursor: zoom-in;
-            transition: transform 0.15s ease, box-shadow 0.15s ease;
-        }
-        .source-preview-panel img.preview-thumb:hover {
-            box-shadow: 0 4px 14px rgba(0, 0, 0, 0.14);
+            box-shadow: 0 2px 8px rgba(15, 23, 42, 0.08);
         }
         .source-preview-panel iframe {
             width: 100%;
-            height: 380px;
-            border: 1px solid #dcdde1;
-            border-radius: 4px;
+            height: 320px;
+            border: 1px solid #cbd5e1;
+            border-radius: 6px;
             background: white;
         }
+
+        .result-header {
+            display: flex;
+            justify-content: space-between;
+            align-items: center;
+            flex-wrap: wrap;
+            gap: 10px;
+            padding-bottom: 10px;
+            border-bottom: 1px solid #e2e8f0;
+        }
+
+        .result-header h2 {
+            margin: 0;
+            font-size: 17px;
+            color: #0f172a;
+        }
+
         .preview-box {
-            margin-top: 20px;
-            max-height: 500px;
+            flex: 1;
+            min-height: 420px;
+            max-height: calc(100vh - 210px);
             overflow-y: auto;
-            border: 1px solid #dcdde1;
-            padding: 15px;
-            border-radius: 4px;
-            background: #fafafa;
+            border: 1px solid #cbd5e1;
+            padding: 12px 14px;
+            border-radius: 8px;
+            background: #ffffff;
         }
+
+        /* Result row layout with non-selectable line number + selectable text + per-line copy button */
         .block-item {
-            padding: 8px 0;
-            border-bottom: 1px solid #ecf0f1;
-            line-height: 1.8;
+            display: flex;
+            align-items: flex-start;
+            gap: 10px;
+            padding: 7px 6px;
+            border-bottom: 1px solid #f1f5f9;
+            line-height: 1.85;
+            border-radius: 5px;
         }
-        .heading-1 { font-weight: bold; color: #2980b9; font-size: 18px; }
-        .list-item { color: #27ae60; }
-        .page-num { color: #7f8c8d; font-style: italic; }
+        .block-item:hover {
+            background-color: #f8fafc;
+        }
+
+        /* Non-selectable, non-copyable line number via ::before + user-select: none */
+        .line-num-gutter {
+            flex-shrink: 0;
+            min-width: 38px;
+            padding-top: 2px;
+            font-size: 12px;
+            color: #94a3b8;
+            text-align: right;
+            user-select: none;
+            -webkit-user-select: none;
+            pointer-events: none;
+        }
+        .line-num-gutter::before {
+            content: attr(data-line-num);
+        }
+
+        .line-text-content {
+            flex: 1;
+            min-width: 0;
+            word-break: break-word;
+            user-select: text;
+            -webkit-user-select: text;
+        }
+
+        .line-copy-btn {
+            flex-shrink: 0;
+            background: #f1f5f9;
+            color: #334155;
+            border: 1px solid #cbd5e1;
+            border-radius: 5px;
+            padding: 3px 9px;
+            font-size: 12px;
+            font-family: inherit;
+            cursor: pointer;
+            user-select: none;
+            -webkit-user-select: none;
+            opacity: 0.85;
+            transition: background-color 0.15s ease, color 0.15s ease, opacity 0.15s ease;
+        }
+        .block-item:hover .line-copy-btn,
+        .line-copy-btn:focus {
+            opacity: 1;
+        }
+        .line-copy-btn:hover {
+            background: #e2e8f0;
+            color: #0f172a;
+        }
+        .line-copy-btn.copied {
+            background: #dcfce7;
+            border-color: #86efac;
+            color: #166534;
+        }
+
+        .heading-1 .line-text-content { font-weight: 700; color: #1d4ed8; font-size: 18px; }
+        .list-item .line-text-content { color: #15803d; }
+        .page-num .line-text-content { color: #64748b; font-style: italic; }
 
         /* Full-size image lightbox modal */
         .lightbox-modal {
@@ -247,7 +469,7 @@
             position: fixed;
             inset: 0;
             z-index: 1000;
-            background: rgba(15, 23, 42, 0.88);
+            background: rgba(15, 23, 42, 0.9);
             flex-direction: column;
         }
         .lightbox-modal.open {
@@ -319,79 +541,100 @@
     </style>
 </head>
 <body>
-<div class="container">
-    <h1>កម្មវិធីវិភាគរចនាសម្ព័ន្ធឯកសារភាសាខ្មែរ (Khmer Unicode Support)</h1>
-    <p>ប្រព័ន្ធគាំទ្រអក្សរក្រមខ្មែរពេញលេញ (Coeng Stacks & Vowels)</p>
-
-    <div class="toolbar">
-        <button class="btn" onclick="openDocument()">📁 បើកឯកសារ (Open Document)</button>
-        <button class="btn btn-paste" onclick="focusPasteZone()">📋 ផាត់រូបភាព ឬ PDF (Paste Image / PDF)</button>
-        <button id="copyAllBtn" class="btn btn-copy" onclick="copyTextWithoutLineNumbers()" disabled>
-            📄 ចម្លងអត្ថបទទាំងអស់ (គ្មានលេខជួរ)
-        </button>
-        <span id="status" style="margin-left: 10px; color: #e67e22;">រួចរាល់។</span>
-    </div>
-
-    <div class="options-bar">
-        <label class="font-control">
-            <span>ពុម្ពអក្សរ (Font):</span>
-            <select id="fontSelect" class="font-select" onchange="changeFontFamily(this.value)">
-                <option value="'Google Sans', 'Siemreap', 'Hanuman', 'Khmer OS Battambang', 'Segoe UI', sans-serif" selected>Google Sans (Default)</option>
-                <option value="'Siemreap', 'Google Sans', 'Khmer OS Siemreap', sans-serif">Siemreap (សៀមរាប)</option>
-                <option value="'Hanuman', 'Google Sans', 'Khmer OS Muol', serif">Hanuman (ហនុមាន)</option>
-                <option value="'Battambang', 'Khmer OS Battambang', 'Google Sans', sans-serif">Battambang (បាត់ដំបង)</option>
-                <option value="'Segoe UI', 'Khmer UI', 'Google Sans', sans-serif">Segoe UI / Khmer UI</option>
-                <option value="ui-monospace, 'Cascadia Code', Consolas, 'Siemreap', monospace">Monospace</option>
-            </select>
-        </label>
-        <label>
-            <input type="checkbox" id="togglePreviewCheckbox" checked onchange="updateSourcePreviewVisibility()">
-            បង្ហាញការមើលជាមុនរូបភាព ឬ PDF នៅពីលើខ្លឹមសារ (Show Image / PDF Preview Above Content)
-        </label>
-        <label>
-            <input type="checkbox" id="includeTypeMarkersCheckbox">
-            រួមបញ្ចូលសញ្ញាកំណត់ប្រភេទ (ដូចជា • សម្រាប់បញ្ជី) ពេលចម្លង
-        </label>
-        <label>
-            <input type="checkbox" id="appendBatchCheckbox" checked>
-            បន្ថែមរូបភាពថ្មីចូលបញ្ជី (Append pasted images to batch)
-        </label>
-    </div>
-
-    <div id="pasteZone" class="paste-box" tabindex="0">
-        ចុចទីនេះ ឬចុច <strong>Ctrl+V</strong> ដើម្បីផាត់រូបភាពច្រើនសន្លឹក (PNG, JPG, TIFF) ឬឯកសារ PDF ពី Clipboard
-    </div>
-
-    <!-- Preview of opened/pasted Image(s) or PDF positioned above extracted content -->
-    <div id="sourcePreviewPanel" class="source-preview-panel">
-        <div class="source-preview-header">
-            <span id="sourcePreviewTitle">ការមើលជាមុនឯកសារ (Source Preview)</span>
-            <span id="sourcePreviewHint" class="source-preview-hint"></span>
+<div class="app-shell">
+    <header class="app-header">
+        <div class="app-title-group">
+            <h1>កម្មវិធីវិភាគរចនាសម្ព័ន្ធឯកសារភាសាខ្មែរ</h1>
+            <p>Khmer Unicode Structure & OCR Analyzer (Coeng Stacks & Vowels)</p>
         </div>
-        <div id="imageNavBar" class="image-nav-bar" style="display: none;">
-            <div class="image-nav-buttons">
-                <button type="button" id="prevImgBtn" class="btn-secondary" onclick="prevImage()">◀ មុន (Prev)</button>
-                <button type="button" id="nextImgBtn" class="btn-secondary" onclick="nextImage()">បន្ទាប់ (Next) ▶</button>
-                <span id="imageCounter" class="image-counter">រូបភាពទី 0 / 0</span>
+        <div id="status" class="status-pill">រួចរាល់។</div>
+    </header>
+
+    <main class="workspace-grid">
+        <!-- LEFT PART: Image, Font, Settings -->
+        <section class="left-pane" aria-label="Image and Settings Panel">
+            <div class="section-card">
+                <h2 class="section-title">ប្រភពឯកសារ (Source Input)</h2>
+                <div class="action-row">
+                    <button class="btn" onclick="openDocument()">📁 បើកឯកសារ (Open)</button>
+                    <button class="btn btn-paste" onclick="focusPasteZone()">📋 ផាត់រូបភាព / PDF (Paste)</button>
+                </div>
+                <div id="pasteZone" class="paste-box" tabindex="0" style="margin-top: 10px;">
+                    ចុចទីនេះ ឬចុច <strong>Ctrl+V</strong> ដើម្បីផាត់រូបភាពច្រើនសន្លឹក ឬ PDF
+                </div>
             </div>
-            <div class="image-nav-buttons">
-                <button type="button" id="viewSelectedBlocksBtn" class="btn-secondary" onclick="showBlocksForActiveImage()">
-                    បង្ហាញអត្ថបទរូបភាពនេះ
-                </button>
-                <button type="button" id="clearImagesBtn" class="btn-secondary" onclick="clearGallery()">
-                    សម្អាតបញ្ជីរូបភាព
+
+            <div class="section-card">
+                <h2 class="section-title">ពុម្ពអក្សរ និងការកំណត់ (Font & Settings)</h2>
+                <div class="settings-stack">
+                    <label class="font-control">
+                        <span>ពុម្ពអក្សរ (Font):</span>
+                        <select id="fontSelect" class="font-select" onchange="changeFontFamily(this.value)">
+                            <option value="var(--font-google-sans)" selected>Google Sans (Default)</option>
+                            <option value="var(--font-siemreap)">Siemreap (សៀមរាប)</option>
+                            <option value="var(--font-hanuman)">Hanuman (ហនុមាន)</option>
+                            <option value="var(--font-battambang)">Battambang (បាត់ដំបង)</option>
+                            <option value="var(--font-system-khmer)">Windows Khmer System Fonts</option>
+                            <option value="var(--font-mono-khmer)">Monospace</option>
+                        </select>
+                    </label>
+                    <label class="setting-toggle">
+                        <input type="checkbox" id="togglePreviewCheckbox" checked onchange="updateSourcePreviewVisibility()">
+                        <span>បង្ហាញការមើលជាមុនរូបភាព ឬ PDF (Show Image / PDF Preview)</span>
+                    </label>
+                    <label class="setting-toggle">
+                        <input type="checkbox" id="includeTypeMarkersCheckbox">
+                        <span>រួមបញ្ចូលសញ្ញាកំណត់ប្រភេទ (• / ទំព័រ) ពេលចម្លង</span>
+                    </label>
+                    <label class="setting-toggle">
+                        <input type="checkbox" id="appendBatchCheckbox" checked>
+                        <span>បន្ថែមរូបភាពថ្មីចូលបញ្ជី (Append images to batch)</span>
+                    </label>
+                </div>
+            </div>
+
+            <!-- Preview of opened/pasted Image(s) or PDF -->
+            <div id="sourcePreviewPanel" class="source-preview-panel">
+                <div class="source-preview-header">
+                    <span id="sourcePreviewTitle">ការមើលជាមុនឯកសារ (Source Preview)</span>
+                    <span id="sourcePreviewHint" class="source-preview-hint"></span>
+                </div>
+                <div id="imageNavBar" class="image-nav-bar" style="display: none;">
+                    <div class="image-nav-buttons">
+                        <button type="button" id="prevImgBtn" class="btn-secondary" onclick="prevImage()">◀ មុន</button>
+                        <button type="button" id="nextImgBtn" class="btn-secondary" onclick="nextImage()">បន្ទាប់ ▶</button>
+                        <span id="imageCounter" class="image-counter">0 / 0</span>
+                    </div>
+                    <div class="image-nav-buttons">
+                        <button type="button" id="viewSelectedBlocksBtn" class="btn-secondary" onclick="showBlocksForActiveImage()">
+                            អត្ថបទរូបភាពនេះ
+                        </button>
+                        <button type="button" id="clearImagesBtn" class="btn-secondary" onclick="clearGallery()">
+                            សម្អាតបញ្ជី
+                        </button>
+                    </div>
+                </div>
+                <div id="sourcePreviewBody">
+                    <div style="color: #64748b; font-size: 13px;">មិនទាន់មានរូបភាព ឬ PDF សម្រាប់មើលជាមុនទេ។</div>
+                </div>
+                <div id="thumbnailStrip" class="thumbnail-strip" style="display: none;"></div>
+            </div>
+        </section>
+
+        <!-- RIGHT PART: OCR Result -->
+        <section class="right-pane" aria-label="OCR Result Panel">
+            <div class="result-header">
+                <h2>លទ្ធផល OCR / ខ្លឹមសារឯកសារ (Extracted Result)</h2>
+                <button id="copyAllBtn" class="btn btn-copy" onclick="copyTextWithoutLineNumbers()" disabled>
+                    📄 ចម្លងអត្ថបទទាំងអស់ (គ្មានលេខជួរ)
                 </button>
             </div>
-        </div>
-        <div id="sourcePreviewBody">
-            <div style="color: #7f8c8d;">មិនទាន់មានរូបភាព ឬ PDF សម្រាប់មើលជាមុនទេ។</div>
-        </div>
-        <div id="thumbnailStrip" class="thumbnail-strip" style="display: none;"></div>
-    </div>
 
-    <div class="preview-box" id="preview">
-        <div style="color: #95a5a6;">គ្មានឯកសារត្រូវបានផ្ទុកឡើងនៅឡើយទេ។</div>
-    </div>
+            <div class="preview-box" id="preview">
+                <div style="color: #94a3b8;">គ្មានឯកសារត្រូវបានផ្ទុកឡើងនៅឡើយទេ។</div>
+            </div>
+        </section>
+    </main>
 </div>
 
 <!-- Full-size image viewer modal -->
@@ -501,7 +744,7 @@
         if (viewMode === 'images') {
             viewMode = 'none';
         }
-        document.getElementById('preview').innerHTML = '<div style="color: #95a5a6;">គ្មានឯកសារត្រូវបានផ្ទុកឡើងនៅឡើយទេ។</div>';
+        document.getElementById('preview').innerHTML = '<div style="color: #94a3b8;">គ្មានឯកសារត្រូវបានផ្ទុកឡើងនៅឡើយទេ។</div>';
         renderSourcePreview();
         statusEl.innerText = "បានសម្អាតបញ្ជីរូបភាព។";
     }
@@ -611,23 +854,46 @@
         }
     });
 
+    async function writeTextToClipboard(text) {
+        if (navigator.clipboard && navigator.clipboard.writeText) {
+            await navigator.clipboard.writeText(text);
+        } else {
+            const textarea = document.createElement('textarea');
+            textarea.value = text;
+            textarea.setAttribute('readonly', '');
+            textarea.style.position = 'fixed';
+            textarea.style.opacity = '0';
+            document.body.appendChild(textarea);
+            textarea.select();
+            document.execCommand('copy');
+            document.body.removeChild(textarea);
+        }
+    }
+
+    function formatBlockLineText(b, includeMarkers = false) {
+        const content = (b.content || '').trimEnd();
+        if (!content) {
+            if (includeMarkers && typeof b.block_type === 'object' && b.block_type.PageNumber) {
+                return `--- ទំព័រទី ${b.block_type.PageNumber} ---`;
+            }
+            return '';
+        }
+
+        if (includeMarkers) {
+            if (b.block_type === 'ListItem') {
+                return `• ${content}`;
+            }
+            if (typeof b.block_type === 'object' && b.block_type.PageNumber) {
+                return `--- ទំព័រទី ${b.block_type.PageNumber} --- ${content}`;
+            }
+        }
+        return content;
+    }
+
     function buildMultiLineText(blocks, includeMarkers = false) {
         return blocks
-            .map((b) => {
-                const content = (b.content || '').trimEnd();
-                if (!content) return null;
-
-                if (includeMarkers) {
-                    if (b.block_type === 'ListItem') {
-                        return `• ${content}`;
-                    }
-                    if (typeof b.block_type === 'object' && b.block_type.PageNumber) {
-                        return `--- ទំព័រទី ${b.block_type.PageNumber} --- ${content}`;
-                    }
-                }
-                return content;
-            })
-            .filter((line) => line !== null)
+            .map((b) => formatBlockLineText(b, includeMarkers))
+            .filter((line) => line !== '')
             .join('\n');
     }
 
@@ -639,20 +905,7 @@
         }
 
         try {
-            if (navigator.clipboard && navigator.clipboard.writeText) {
-                await navigator.clipboard.writeText(text);
-            } else {
-                const textarea = document.createElement('textarea');
-                textarea.value = text;
-                textarea.setAttribute('readonly', '');
-                textarea.style.position = 'fixed';
-                textarea.style.opacity = '0';
-                document.body.appendChild(textarea);
-                textarea.select();
-                document.execCommand('copy');
-                document.body.removeChild(textarea);
-            }
-
+            await writeTextToClipboard(text);
             const lineCount = text.split('\n').length;
             statusEl.innerText = `បានចម្លងអត្ថបទ ${lineCount} ជួរ (គ្មានលេខជួរ) ទៅ Clipboard។`;
         } catch (err) {
@@ -672,14 +925,14 @@
 
         if (viewMode === 'images') {
             const current = imageItems[activeImageIndex];
-            sourcePreviewTitle.innerText = `ការមើលជាមុនរូបភាព៖ ${current.label}`;
-            sourcePreviewHint.innerText = "ចុចលើរូបភាពដើម្បីមើលទំហំពេញ (Click to view full size)";
+            sourcePreviewTitle.innerText = `រូបភាព៖ ${current.label}`;
+            sourcePreviewHint.innerText = "ចុចរូបភាពដើម្បីមើលទំហំពេញ";
 
             const showNav = imageItems.length > 1;
             imageNavBar.style.display = showNav ? 'flex' : 'none';
             prevImgBtn.disabled = activeImageIndex <= 0;
             nextImgBtn.disabled = activeImageIndex >= imageItems.length - 1;
-            imageCounter.innerText = `រូបភាពទី ${activeImageIndex + 1} / ${imageItems.length}`;
+            imageCounter.innerText = `${activeImageIndex + 1} / ${imageItems.length}`;
 
             sourcePreviewBody.innerHTML = `
                     <img src="${current.src}" alt="${current.label}" class="preview-thumb" onclick="openFullSizeImage()">
@@ -707,7 +960,7 @@
             imageNavBar.style.display = 'none';
             thumbnailStrip.style.display = 'none';
             thumbnailStrip.innerHTML = '';
-            sourcePreviewTitle.innerText = `ការមើលជាមុន PDF៖ ${pdfPreviewState.label}`;
+            sourcePreviewTitle.innerText = `PDF: ${pdfPreviewState.label}`;
             sourcePreviewHint.innerText = "";
             sourcePreviewBody.innerHTML = `<iframe src="${pdfPreviewState.src}" title="PDF Preview"></iframe>`;
         }
@@ -946,24 +1199,66 @@
 
         const container = document.getElementById('preview');
         container.innerHTML = '';
-        currentBlocks.forEach((b, idx) => {
-            const div = document.createElement('div');
-            div.className = 'block-item';
 
-            let prefix = `[${idx + 1}] `;
+        if (currentBlocks.length === 0) {
+            container.innerHTML = '<div style="color: #94a3b8;">គ្មានឯកសារត្រូវបានផ្ទុកឡើងនៅឡើយទេ។</div>';
+            return;
+        }
+
+        currentBlocks.forEach((b, idx) => {
+            const row = document.createElement('div');
+            row.className = 'block-item';
+
+            // Non-selectable, non-copyable line number gutter (rendered via ::before)
+            const lineNumEl = document.createElement('span');
+            lineNumEl.className = 'line-num-gutter';
+            lineNumEl.setAttribute('data-line-num', `[${idx + 1}]`);
+            lineNumEl.setAttribute('aria-hidden', 'true');
+
+            // Selectable line text without line number
+            const textEl = document.createElement('div');
+            textEl.className = 'line-text-content';
+
+            let displayPrefix = '';
             if (typeof b.block_type === 'object' && b.block_type.Heading) {
-                div.classList.add('heading-1');
-                prefix += `ចំណងជើង: `;
+                row.classList.add('heading-1');
             } else if (b.block_type === 'ListItem') {
-                div.classList.add('list-item');
-                prefix += `• `;
+                row.classList.add('list-item');
+                displayPrefix = '• ';
             } else if (typeof b.block_type === 'object' && b.block_type.PageNumber) {
-                div.classList.add('page-num');
-                prefix += `--- ទំព័រទី ${b.block_type.PageNumber} --- `;
+                row.classList.add('page-num');
+                displayPrefix = `--- ទំព័រទី ${b.block_type.PageNumber} --- `;
             }
 
-            div.innerText = prefix + b.content;
-            container.appendChild(div);
+            textEl.innerText = displayPrefix + (b.content || '');
+
+            // Per-line copy button (copies line text without line number)
+            const copyLineBtn = document.createElement('button');
+            copyLineBtn.type = 'button';
+            copyLineBtn.className = 'line-copy-btn';
+            copyLineBtn.title = 'ចម្លងជួរនេះ (គ្មានលេខជួរ)';
+            copyLineBtn.innerText = '📋 ចម្លង';
+            copyLineBtn.onclick = async () => {
+                const lineText = formatBlockLineText(b, includeTypeMarkersCheckbox.checked) || (b.content || '').trim();
+                if (!lineText) return;
+                try {
+                    await writeTextToClipboard(lineText);
+                    copyLineBtn.classList.add('copied');
+                    copyLineBtn.innerText = '✓ បានចម្លង';
+                    statusEl.innerText = `បានចម្លងជួរទី ${idx + 1} (គ្មានលេខជួរ)។`;
+                    setTimeout(() => {
+                        copyLineBtn.classList.remove('copied');
+                        copyLineBtn.innerText = '📋 ចម្លង';
+                    }, 1400);
+                } catch (err) {
+                    statusEl.innerText = 'កំហុសក្នុងការចម្លង៖ ' + err;
+                }
+            };
+
+            row.appendChild(lineNumEl);
+            row.appendChild(textEl);
+            row.appendChild(copyLineBtn);
+            container.appendChild(row);
         });
     }
 </script>

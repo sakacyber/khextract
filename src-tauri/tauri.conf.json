@@ -23,10 +23,15 @@
   },
   "bundle": {
     "active": true,
-    "targets": "all",
     "icon": [
       "icons/128x128.png",
       "icons/icon.ico"
-    ]
+    ],
+    "targets": ["nsis", "msi"],
+    "windows": {
+      "webviewInstallMode": {
+        "type": "downloadBootstrapper"
+      }
+    }
   }
 }

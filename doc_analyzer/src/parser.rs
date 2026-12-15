@@ -1,90 +1,246 @@
-use crate::model::KhmerDocument;
-use quick_xml::events::Event;
-use quick_xml::Reader;
+use crate::model::{BlockType, Document, DocumentBlock};
+use crate::ocr_env;
 use std::fs;
+use std::io::Read;
 use std::path::Path;
 use std::process::Command;
-use zip::ZipArchive;
+use tauri::AppHandle;
 
-pub fn parse_document(path: &Path) -> Result<KhmerDocument, String> {
-    let extension = path.extension()
+const IMAGE_EXTENSIONS: [&str; 5] = ["png", "jpg", "jpeg", "tif", "tiff"];
+
+pub fn parse_document(path: &Path, app: Option<&AppHandle>) -> Result<Document, String> {
+    if !path.is_file() {
+        return Err(format!("រកមិនឃើញឯកសារ៖ {}", path.display()));
+    }
+
+    let ext = path
+        .extension()
         .and_then(|e| e.to_str())
-        .unwrap_or("")
-        .to_lowercase();
+        .map(|e| e.to_lowercase())
+        .unwrap_or_default();
 
-    let filename = path.file_name().unwrap_or_default().to_string_lossy().to_string();
+    if IMAGE_EXTENSIONS.contains(&ext.as_str()) {
+        let ocr_text = ocr_env::run_khmer_ocr(app, path)?;
+        return Ok(text_to_document(&ocr_text));
+    }
 
-    let raw_text = match extension.as_str() {
-        "pdf" => parse_pdf(path)?,
-        "docx" => parse_docx(path)?,
-        "png" | "jpg" | "jpeg" | "tiff" => parse_image_ocr(path)?,
-        _ => return Err(format!("Unsupported file extension: .{}", extension)),
-    };
-
-    Ok(crate::analyzer::analyze_structure(&filename, &raw_text))
+    match ext.as_str() {
+        "pdf" => parse_pdf_with_ocr_fallback(path, app),
+        "docx" => parse_docx(path),
+        _ => Err(format!("មិនគាំទ្រប្រភេទឯកសារ៖ .{}", ext)),
+    }
 }
 
-fn parse_pdf(path: &Path) -> Result<String, String> {
-    let bytes = fs::read(path).map_err(|e| e.to_string())?;
-    // Try extracting embedded text first via pure Rust pdf-extract
-    match pdf_extract::extract_text_from_mem(&bytes) {
-        Ok(text) if !text.trim().is_empty() => Ok(text),
-        _ => {
-            // Fallback: If scanned PDF, render pages or invoke Tesseract on image representations
-            Err("PDF contains no embedded text or requires rasterized OCR scan.".into())
+fn parse_pdf_with_ocr_fallback(path: &Path, app: Option<&AppHandle>) -> Result<Document, String> {
+    // 1. Attempt native PDF text extraction first
+    let extracted_result = pdf_extract::extract_text(path);
+
+    if let Ok(ref text) = extracted_result {
+        let has_meaningful_text = text.chars().any(|c| !c.is_whitespace());
+        if has_meaningful_text {
+            return Ok(text_to_document(text));
+        }
+    }
+
+    // 2. Scanned or image-only PDF fallback: render pages to PNG via pdftoppm (if available)
+    // and run Khmer OCR on each rendered page image.
+    match ocr_scanned_pdf_pages(path, app) {
+        Ok(ocr_doc) => Ok(ocr_doc),
+        Err(ocr_err) => {
+            if let Err(pdf_err) = extracted_result {
+                Err(format!(
+                    "មិនអាចទាញអត្ថបទ PDF បាន ({}) ហើយ OCR ទំព័រស្កេនក៏បរាជ័យដែរ៖ {}",
+                    pdf_err, ocr_err
+                ))
+            } else {
+                Err(format!(
+                    "PDF ហាក់ដូចជាឯកសារស្កេន (គ្មានអត្ថបទ) ប៉ុន្តែ OCR បរាជ័យ៖ {}",
+                    ocr_err
+                ))
+            }
         }
     }
 }
 
-fn parse_image_ocr(path: &Path) -> Result<String, String> {
-    let path_str = path.to_str().ok_or("Invalid path encoding")?;
-    let output = Command::new("tesseract")
-        .arg(path_str)
-        .arg("stdout")
-        .arg("-l")
-        .arg("khm")
-        .output()
-        .map_err(|e| format!("Failed to execute Tesseract OCR. Ensure Tesseract is installed and on PATH. Details: {}", e))?;
+fn ocr_scanned_pdf_pages(pdf_path: &Path, app: Option<&AppHandle>) -> Result<Document, String> {
+    let work_dir = std::env::temp_dir().join(format!(
+        "khmer_pdf_ocr_{}_{}",
+        std::process::id(),
+        std::time::SystemTime::now()
+            .duration_since(std::time::UNIX_EPOCH)
+            .map(|d| d.as_millis())
+            .unwrap_or(0)
+    ));
 
-    if output.status.success() {
-        Ok(String::from_utf8_lossy(&output.stdout).to_string())
-    } else {
-        let err = String::from_utf8_lossy(&output.stderr);
-        Err(format!("Tesseract OCR failed: {}", err))
+    fs::create_dir_all(&work_dir)
+        .map_err(|e| format!("បរាជ័យក្នុងការបង្កើតថតបណ្តោះអាសន្នសម្រាប់ PDF៖ {}", e))?;
+
+    let prefix = work_dir.join("page");
+    let status = Command::new("pdftoppm")
+        .arg("-png")
+        .arg("-r")
+        .arg("200")
+        .arg(pdf_path)
+        .arg(&prefix)
+        .output();
+
+    let mut blocks: Vec<DocumentBlock> = Vec::new();
+
+    match status {
+        Ok(output) if output.status.success() => {
+            let mut page_images: Vec<_> = fs::read_dir(&work_dir)
+                .map_err(|e| format!("បរាជ័យក្នុងការអានរូបភាពទំព័រ PDF៖ {}", e))?
+                .filter_map(|entry| entry.ok().map(|e| e.path()))
+                .filter(|p| {
+                    p.extension()
+                        .and_then(|e| e.to_str())
+                        .map(|e| e.eq_ignore_ascii_case("png"))
+                        .unwrap_or(false)
+                })
+                .collect();
+
+            page_images.sort();
+
+            if page_images.is_empty() {
+                let _ = fs::remove_dir_all(&work_dir);
+                return Err("pdftoppm មិនបានបង្កើតរូបភាពទំព័រ PDF ណាមួយឡើយ។".to_string());
+            }
+
+            for (idx, img_path) in page_images.iter().enumerate() {
+                let page_num = idx + 1;
+                blocks.push(DocumentBlock {
+                    block_type: BlockType::PageNumber(page_num),
+                    content: String::new(),
+                    page_number: 0,
+                });
+
+                let page_text = ocr_env::run_khmer_ocr(app, img_path)?;
+                let page_doc = text_to_document(&page_text);
+                blocks.extend(page_doc.blocks);
+            }
+
+            let _ = fs::remove_dir_all(&work_dir);
+            Ok(Document {
+                source_filename: "".to_string(),
+                blocks,
+            })
+        }
+        Ok(output) => {
+            let _ = fs::remove_dir_all(&work_dir);
+            let err_msg = String::from_utf8_lossy(&output.stderr);
+            Err(format!("pdftoppm បរាជ័យ៖ {}", err_msg.trim()))
+        }
+        Err(e) => {
+            let _ = fs::remove_dir_all(&work_dir);
+            Err(format!(
+                "មិនអាចបំប្លែងទំព័រ PDF ទៅជារូបភាពបានទេ (ត្រូវការ pdftoppm សម្រាប់ PDF ស្កេន)៖ {}",
+                e
+            ))
+        }
     }
 }
 
-fn parse_docx(path: &Path) -> Result<String, String> {
-    let file = fs::File::open(path).map_err(|e| e.to_string())?;
-    let mut archive = ZipArchive::new(file).map_err(|e| e.to_string())?;
-    let mut doc_file = archive.by_name("word/document.xml").map_err(|_e| "Invalid DOCX structure".to_string())?;
+fn parse_docx(path: &Path) -> Result<Document, String> {
+    let file = fs::File::open(path).map_err(|e| format!("មិនអាចបើកឯកសារ DOCX បានទេ៖ {}", e))?;
+    let mut archive =
+        zip::ZipArchive::new(file).map_err(|e| format!("ទម្រង់ DOCX មិនត្រឹមត្រូវ៖ {}", e))?;
 
-    let mut xml_data = String::new();
-    std::io::Read::read_to_string(&mut doc_file, &mut xml_data).map_err(|e| e.to_string())?;
+    let mut xml_entry = archive
+        .by_name("word/document.xml")
+        .map_err(|e| format!("រកមិនឃើញ word/document.xml ក្នុង DOCX៖ {}", e))?;
 
-    let mut reader = Reader::from_str(&xml_data);
-    reader.trim_text(true);
+    let mut xml_content = String::new();
+    xml_entry
+        .read_to_string(&mut xml_content)
+        .map_err(|e| format!("បរាជ័យក្នុងការអាន XML ក្នុង DOCX៖ {}", e))?;
+
+    use quick_xml::events::Event;
+    use quick_xml::Reader;
+
+    let mut reader = Reader::from_str(&xml_content);
     let mut buf = Vec::new();
-    let mut text_content = String::new();
+    let mut in_text = false;
+    let mut current_para = String::new();
+    let mut blocks: Vec<DocumentBlock> = Vec::new();
 
     loop {
         match reader.read_event_into(&mut buf) {
-            Ok(Event::Eof) => break,
-            Ok(Event::Text(e)) => {
-                let txt = e.unescape().unwrap_or_default();
-                text_content.push_str(&txt);
-                text_content.push(' ');
-            }
-            Ok(Event::End(e)) => {
-                if e.name().as_ref() == b"w:p" {
-                    text_content.push('\n');
+            Ok(Event::Start(ref e)) => {
+                let local_name = e.local_name();
+                if local_name.as_ref() == b"t" {
+                    in_text = true;
                 }
             }
-            Err(e) => return Err(format!("Error parsing DOCX XML: {}", e)),
+            Ok(Event::Text(e)) if in_text => {
+                if let Ok(unescaped) = e.unescape() {
+                    current_para.push_str(&unescaped);
+                }
+            }
+            Ok(Event::End(ref e)) => {
+                let local_name = e.local_name();
+                if local_name.as_ref() == b"t" {
+                    in_text = false;
+                } else if local_name.as_ref() == b"p" {
+                    let trimmed = current_para.trim().to_string();
+                    if !trimmed.is_empty() {
+                        blocks.push(classify_line(&trimmed));
+                    }
+                    current_para.clear();
+                }
+            }
+            Ok(Event::Eof) => break,
+            Err(e) => return Err(format!("កំហុសក្នុងការវិភាគ XML នៃ DOCX៖ {}", e)),
             _ => {}
         }
         buf.clear();
     }
 
-    Ok(text_content)
+    Ok(Document {
+        source_filename: "".to_string(),
+        blocks,
+    })
+}
+
+fn text_to_document(raw_text: &str) -> Document {
+    let blocks = raw_text
+        .lines()
+        .map(|line| line.trim())
+        .filter(|line| !line.is_empty())
+        .map(classify_line)
+        .collect();
+
+    Document {
+        source_filename: "".to_string(),
+        blocks,
+    }
+}
+
+fn classify_line(line: &str) -> DocumentBlock {
+    if line.starts_with("•") || line.starts_with("- ") || line.starts_with("* ") {
+        let cleaned = line
+            .trim_start_matches('•')
+            .trim_start_matches('-')
+            .trim_start_matches('*')
+            .trim()
+            .to_string();
+        return DocumentBlock {
+            block_type: BlockType::ListItem,
+            content: cleaned,
+            page_number: 0,
+        };
+    }
+
+    if line.chars().count() <= 60 && !line.ends_with('។') {
+        return DocumentBlock {
+            block_type: BlockType::Heading(1),
+            content: line.to_string(),
+            page_number: 0,
+        };
+    }
+
+    DocumentBlock {
+        block_type: BlockType::Paragraph,
+        content: line.to_string(),
+        page_number: 0,
+    }
 }

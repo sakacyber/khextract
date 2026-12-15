@@ -1,13 +1,13 @@
 use std::fs;
 use std::path::Path;
-use crate::model::{KhmerDocument, BlockType};
+use crate::model::{Document, BlockType};
 
-pub fn export_json(doc: &KhmerDocument, path: &Path) -> Result<(), String> {
+pub fn export_json(doc: &Document, path: &Path) -> Result<(), String> {
     let json = serde_json::to_string_pretty(doc).map_err(|e| e.to_string())?;
     fs::write(path, json).map_err(|e| e.to_string())
 }
 
-pub fn export_markdown(doc: &KhmerDocument, path: &Path) -> Result<(), String> {
+pub fn export_markdown(doc: &Document, path: &Path) -> Result<(), String> {
     let mut md = format!("# Khmer Document Analysis: {}\n\n", doc.source_filename);
 
     for block in &doc.blocks {

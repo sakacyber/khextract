@@ -2,24 +2,27 @@
 #![cfg_attr(not(debug_assertions), windows_subsystem = "windows")]
 
 use doc_analyzer::parser;
-use tauri::command;
-use std::path::PathBuf;
+use doc_analyzer::ocr_env;
 use std::fs;
+use std::path::PathBuf;
+use tauri::{command, AppHandle};
 
 #[command]
-async fn process_document_flow(file_path: String) -> Result<serde_json::Value, String> {
+async fn process_document_flow(
+    app: AppHandle,
+    file_path: String,
+) -> Result<serde_json::Value, String> {
     let path = PathBuf::from(file_path);
+    let _ocr_cfg = ocr_env::resolve_tesseract(Some(&app))?;
 
-    let doc = parser::parse_document(&path)?;
+    let doc = parser::parse_document(&path, Some(&app))?;
 
-    let json_value = serde_json::to_value(&doc)
-        .map_err(|e| format!("JSON Serialization Error: {}", e))?;
-
-    Ok(json_value)
+    serde_json::to_value(&doc).map_err(|e| format!("JSON Serialization Error: {}", e))
 }
 
 #[command]
 async fn process_pasted_bytes(
+    app: AppHandle,
     data: Vec<u8>,
     extension: String,
     file_name: Option<String>,
@@ -34,6 +37,8 @@ async fn process_pasted_bytes(
         return Err(format!("មិនគាំទ្រទម្រង់ឯកសារដែលបានផាត់៖ .{}", clean_ext));
     }
 
+    let _ocr_cfg = ocr_env::resolve_tesseract(Some(&app))?;
+
     let base_name = file_name.unwrap_or_else(|| "clipboard_input".to_string());
     let temp_path = std::env::temp_dir().join(format!(
         "khmer_doc_paste_{}_{}.{}",
@@ -45,9 +50,7 @@ async fn process_pasted_bytes(
     fs::write(&temp_path, &data)
         .map_err(|e| format!("បរាជ័យក្នុងការបង្កើតឯកសារបណ្តោះអាសន្ន៖ {}", e))?;
 
-    let parse_result = parser::parse_document(&temp_path);
-
-    // Clean up temporary file regardless of success or error
+    let parse_result = parser::parse_document(&temp_path, Some(&app));
     let _ = fs::remove_file(&temp_path);
 
     let doc = parse_result?;

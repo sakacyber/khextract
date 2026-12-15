@@ -20,7 +20,7 @@ pub struct DocumentBlock {
 }
 
 #[derive(Debug, Clone, Serialize, Deserialize)]
-pub struct KhmerDocument {
+pub struct Document {
     pub source_filename: String,
     pub blocks: Vec<DocumentBlock>,
 }

@@ -1,7 +1,7 @@
 use regex::Regex;
-use crate::model::{KhmerDocument, DocumentBlock, BlockType};
+use crate::model::{Document, DocumentBlock, BlockType};
 
-pub fn analyze_structure(filename: &str, raw_text: &str) -> KhmerDocument {
+pub fn analyze_structure(filename: &str, raw_text: &str) -> Document {
     let mut blocks = Vec::new();
     let lines = raw_text.lines();
 
@@ -49,7 +49,7 @@ pub fn analyze_structure(filename: &str, raw_text: &str) -> KhmerDocument {
         });
     }
 
-    KhmerDocument {
+    Document {
         source_filename: filename.to_string(),
         blocks,
     }
