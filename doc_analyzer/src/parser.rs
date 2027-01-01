@@ -1,10 +1,12 @@
+use crate::analyzer;
 use crate::model::{BlockType, Document, DocumentBlock};
 use crate::ocr_env;
 use std::fs;
 use std::io::Read;
-use std::path::Path;
+use std::path::{Path, PathBuf};
 use std::process::Command;
-use tauri::AppHandle;
+use tauri::path::BaseDirectory;
+use tauri::{AppHandle, Manager};
 
 const IMAGE_EXTENSIONS: [&str; 5] = ["png", "jpg", "jpeg", "tif", "tiff"];
 
@@ -23,16 +25,26 @@ pub fn parse_document(
         .map(|e| e.to_lowercase())
         .unwrap_or_default();
 
-    if IMAGE_EXTENSIONS.contains(&ext.as_str()) {
+    let mut doc = if IMAGE_EXTENSIONS.contains(&ext.as_str()) {
         let ocr_text = ocr_env::run_khmer_ocr(app, path, ocr_lang)?;
-        return Ok(text_to_document(&ocr_text));
+        text_to_document(&ocr_text)
+    } else {
+        match ext.as_str() {
+            "pdf" => parse_pdf_with_ocr_fallback(path, app, ocr_lang)?,
+            "docx" => parse_docx(path)?,
+            _ => return Err(format!("មិនគាំទ្រប្រភេទឯកសារ៖ .{}", ext)),
+        }
+    };
+
+    if doc.source_filename.is_empty() {
+        doc.source_filename = path
+            .file_name()
+            .and_then(|name| name.to_str())
+            .unwrap_or_default()
+            .to_string();
     }
 
-    match ext.as_str() {
-        "pdf" => parse_pdf_with_ocr_fallback(path, app, ocr_lang),
-        "docx" => parse_docx(path),
-        _ => Err(format!("មិនគាំទ្រប្រភេទឯកសារ៖ .{}", ext)),
-    }
+    Ok(doc)
 }
 
 fn parse_pdf_with_ocr_fallback(
@@ -70,6 +82,84 @@ fn parse_pdf_with_ocr_fallback(
     }
 }
 
+/// Locate pdftoppm (Poppler). PATH first via the bare name, but also probe
+/// the usual Windows install locations so the app still works when it was
+/// launched before Poppler was added to PATH (stale environment).
+fn resolve_pdftoppm(app: Option<&AppHandle>) -> PathBuf {
+    // Bundled copy first: the installer ships Poppler under resources/poppler.
+    if let Some(handle) = app {
+        if let Ok(bundled) = handle
+            .path()
+            .resolve("resources/poppler/bin/pdftoppm.exe", BaseDirectory::Resource)
+        {
+            if bundled.is_file() {
+                return bundled;
+            }
+        }
+    }
+    if let Ok(current_exe) = std::env::current_exe() {
+        if let Some(exe_dir) = current_exe.parent() {
+            let bundled = exe_dir
+                .join("resources")
+                .join("poppler")
+                .join("bin")
+                .join("pdftoppm.exe");
+            if bundled.is_file() {
+                return bundled;
+            }
+        }
+    }
+
+    if let Ok(custom) = std::env::var("PDFTOPPM_PATH") {
+        let candidate = PathBuf::from(custom);
+        if candidate.is_file() {
+            return candidate;
+        }
+    }
+
+    let mut candidates: Vec<PathBuf> = vec![
+        PathBuf::from(r"C:\poppler\Library\bin\pdftoppm.exe"),
+        PathBuf::from(r"C:\Program Files\poppler\Library\bin\pdftoppm.exe"),
+        PathBuf::from(r"C:\Program Files (x86)\poppler\Library\bin\pdftoppm.exe"),
+    ];
+
+    if let Ok(local_app_data) = std::env::var("LOCALAPPDATA") {
+        let winget = Path::new(&local_app_data).join("Microsoft").join("WinGet");
+        candidates.push(winget.join("Links").join("pdftoppm.exe"));
+
+        // winget portable layout:
+        // WinGet\Packages\oschwartz10612.Poppler_*\poppler-*\Library\bin\pdftoppm.exe
+        if let Ok(packages) = fs::read_dir(winget.join("Packages")) {
+            for package in packages.flatten() {
+                let name = package.file_name().to_string_lossy().to_lowercase();
+                if !name.contains("poppler") {
+                    continue;
+                }
+                if let Ok(inner) = fs::read_dir(package.path()) {
+                    for entry in inner.flatten() {
+                        candidates.push(
+                            entry
+                                .path()
+                                .join("Library")
+                                .join("bin")
+                                .join("pdftoppm.exe"),
+                        );
+                    }
+                }
+            }
+        }
+    }
+
+    for candidate in candidates {
+        if candidate.is_file() {
+            return candidate;
+        }
+    }
+
+    // Fall back to PATH lookup.
+    PathBuf::from("pdftoppm")
+}
+
 fn ocr_scanned_pdf_pages(
     pdf_path: &Path,
     app: Option<&AppHandle>,
@@ -88,7 +178,7 @@ fn ocr_scanned_pdf_pages(
         .map_err(|e| format!("បរាជ័យក្នុងការបង្កើតថតបណ្តោះអាសន្នសម្រាប់ PDF៖ {}", e))?;
 
     let prefix = work_dir.join("page");
-    let status = Command::new("pdftoppm")
+    let status = Command::new(resolve_pdftoppm(app))
         .arg("-png")
         .arg("-r")
         .arg("200")
@@ -123,11 +213,14 @@ fn ocr_scanned_pdf_pages(
                 blocks.push(DocumentBlock {
                     block_type: BlockType::PageNumber(page_num),
                     content: String::new(),
-                    page_number: 0,
+                    page_number: page_num,
                 });
 
                 let page_text = ocr_env::run_khmer_ocr(app, img_path, ocr_lang)?;
-                let page_doc = text_to_document(&page_text);
+                let mut page_doc = text_to_document(&page_text);
+                for block in &mut page_doc.blocks {
+                    block.page_number = page_num;
+                }
                 blocks.extend(page_doc.blocks);
             }
 
@@ -145,7 +238,7 @@ fn ocr_scanned_pdf_pages(
         Err(e) => {
             let _ = fs::remove_dir_all(&work_dir);
             Err(format!(
-                "មិនអាចបំប្លែងទំព័រ PDF ទៅជារូបភាពបានទេ (ត្រូវការ pdftoppm សម្រាប់ PDF ស្កេន)៖ {}",
+                "មិនអាចបំប្លែងទំព័រ PDF ទៅជារូបភាពបានទេ៖ រកមិនឃើញ pdftoppm (Poppler)។ ដំឡើងដោយពាក្យបញ្ជា៖ winget install --id oschwartz10612.Poppler --exact រួចបើកកម្មវិធីឡើងវិញ។ ({})", 
                 e
             ))
         }
@@ -173,7 +266,7 @@ fn parse_docx(path: &Path) -> Result<Document, String> {
     let mut buf = Vec::new();
     let mut in_text = false;
     let mut current_para = String::new();
-    let mut blocks: Vec<DocumentBlock> = Vec::new();
+    let mut paragraphs: Vec<String> = Vec::new();
 
     loop {
         match reader.read_event_into(&mut buf) {
@@ -195,7 +288,7 @@ fn parse_docx(path: &Path) -> Result<Document, String> {
                 } else if local_name.as_ref() == b"p" {
                     let trimmed = current_para.trim().to_string();
                     if !trimmed.is_empty() {
-                        blocks.push(classify_line(&trimmed));
+                        paragraphs.push(trimmed);
                     }
                     current_para.clear();
                 }
@@ -207,52 +300,11 @@ fn parse_docx(path: &Path) -> Result<Document, String> {
         buf.clear();
     }
 
-    Ok(Document {
-        source_filename: "".to_string(),
-        blocks,
-    })
+    // Blank line between paragraphs so the analyzer can tell headings
+    // (short paragraphs) from body text.
+    Ok(analyzer::analyze_structure("", &paragraphs.join("\n\n")))
 }
 
 fn text_to_document(raw_text: &str) -> Document {
-    let blocks = raw_text
-        .lines()
-        .map(|line| line.trim())
-        .filter(|line| !line.is_empty())
-        .map(classify_line)
-        .collect();
-
-    Document {
-        source_filename: "".to_string(),
-        blocks,
-    }
-}
-
-fn classify_line(line: &str) -> DocumentBlock {
-    if line.starts_with("•") || line.starts_with("- ") || line.starts_with("* ") {
-        let cleaned = line
-            .trim_start_matches('•')
-            .trim_start_matches('-')
-            .trim_start_matches('*')
-            .trim()
-            .to_string();
-        return DocumentBlock {
-            block_type: BlockType::ListItem,
-            content: cleaned,
-            page_number: 0,
-        };
-    }
-
-    if line.chars().count() <= 60 && !line.ends_with('។') {
-        return DocumentBlock {
-            block_type: BlockType::Heading(1),
-            content: line.to_string(),
-            page_number: 0,
-        };
-    }
-
-    DocumentBlock {
-        block_type: BlockType::Paragraph,
-        content: line.to_string(),
-        page_number: 0,
-    }
+    analyzer::analyze_structure("", raw_text)
 }

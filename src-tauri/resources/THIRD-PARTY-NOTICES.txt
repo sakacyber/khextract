@@ -1,0 +1,11 @@
+KhmerDoc Analyzer bundles the following third-party software:
+
+- Tesseract OCR (tesseract.exe and its DLLs) - Apache License 2.0
+  https://github.com/tesseract-ocr/tesseract
+- Tesseract language data (khm, eng, osd .traineddata) - Apache License 2.0
+  https://github.com/tesseract-ocr/tessdata
+- Poppler (pdftoppm.exe and its DLLs) - GNU General Public License v2 or later
+  https://poppler.freedesktop.org/
+  Windows build: https://github.com/oschwartz10612/poppler-windows
+
+Full license texts are available at the URLs above.

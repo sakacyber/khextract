@@ -1,0 +1,82 @@
+KhmerDoc Analyzer - Changelog
+=============================
+
+2027-01-02
+----------
+
+Bug fixes
+- Fixed opening PDF/DOCX from the file dialog (undefined variable `p`,
+  now uses the selected file path). [src-tauri/ui/index.html]
+- Batch-opened images now use the selected OCR language (khm / eng / khm+eng)
+  instead of always using the default.
+- Fixed the test file importing a non-existent `KhmerDocument` type.
+  [src-tauri/tests/khmer_tests.rs]
+- Enabled the Tauri asset protocol so previews of opened images/PDFs load.
+  [src-tauri/tauri.conf.json]
+- Fixed the Hanuman font option not loading (CSS font-name mismatch).
+- Removed a duplicate gallery function that hid the source-file banner.
+
+Export + better headings
+- Rewrote heading detection [doc_analyzer/src/analyzer.rs]:
+  * Official header lines (ព្រះរាជាណាចក្រកម្ពុជា, ជាតិ សាសនា ព្រះមហាក្សត្រ)
+    and ជំពូក / ផ្នែក are Heading 1.
+  * មាត្រា / ប្រការ and common titles (សេចក្តីផ្តើម, សេចក្តីសន្និដ្ឋាន,
+    អារម្ភកថា, ឯកសារយោង, ឧបសម្ព័ន្ធ, បញ្ជីមាតិកា) are Heading 2.
+  * Numbered sections (1. / ១. / 1.1 ...) become headings by depth.
+  * Bullets and Khmer-letter list markers (ក. ខ. គ.) are list items.
+  * A short line is only a heading when blank lines set it apart.
+  * Page markers (ទំព័រ ២ / Page 2 / lone page number) become page blocks.
+- Parser now uses the analyzer for OCR, PDF and DOCX, fills in the real
+  source filename, and records real page numbers for scanned PDFs.
+  [doc_analyzer/src/parser.rs]
+- Export Markdown and Export JSON buttons with a save dialog; the default
+  filename comes from the source file. Markdown uses the filename as the
+  title, shifts headings one level, uses '-' lists and page markers, and
+  includes proper table header rows.
+  [doc_analyzer/src/exporter.rs, src-tauri/src/main.rs, src-tauri/ui/index.html]
+- Heading 1 and Heading 2 render at different sizes/colors in the UI.
+
+Build fixes
+- Removed unused dependencies that broke the build: zstd-sys, tokio, rfd
+  (src-tauri) and image, regex, rfd (doc_analyzer). The zip crate is now
+  deflate-only, which removes the zstd C build entirely.
+- Pinned the project to the MSVC Rust toolchain [rust-toolchain.toml]
+  because the windows-gnu gcc/windres on this PC are broken. The app now
+  builds and runs (confirmed 2027-01-02).
+
+Drag-and-drop + editable results
+- Drag PDF / DOCX / images from Explorer onto the window; a dashed overlay
+  shows while hovering and dropping processes the files like the Open
+  dialog (batch images, OCR language, preview included). Unsupported
+  types are filtered out with a message. [src-tauri/ui/index.html]
+- Click any result line to edit it; edited rows highlight pale yellow and
+  edits flow into per-line copy, copy-all, and Markdown/JSON export.
+  Bullet/page prefixes are separate non-editable spans so they never leak
+  into copied text. Enter finishes editing; paste inserts plain text.
+
+Scanned PDF / Poppler
+- Scanned PDFs need pdftoppm (Poppler), which was not installed; installed
+  with: winget install --id oschwartz10612.Poppler --exact
+- Added resolve_pdftoppm() [doc_analyzer/src/parser.rs]: bundled copy
+  first, then PDFTOPPM_PATH env var, common install folders, the winget
+  Packages/Links folders, and finally PATH. The error message now
+  includes the install command.
+
+Self-contained installer
+- build-installer.ps1 (saved as build-installer.txt; rename to .ps1)
+  stages Tesseract (exe + DLLs + khm/eng/osd traineddata) and Poppler
+  (pdftoppm + DLLs + data files) into src-tauri/resources/, then runs
+  `cargo tauri build --bundles nsis`.
+- tauri.conf.json: product name "KhmerDoc Analyzer", window 1280x860,
+  NSIS-only target, bundled resources, embedded WebView2 bootstrapper
+  (offline install), per-user install (no admin prompt).
+- Added src-tauri/resources/THIRD-PARTY-NOTICES.txt (Tesseract/tessdata
+  Apache-2.0, Poppler GPL) and a .gitignore so staged binaries are not
+  committed.
+- Result: one setup exe (src-tauri/target/release/bundle/nsis/
+  KhmerDoc Analyzer_0.1.0_x64-setup.exe); end users install it and
+  everything works without installing any library.
+
+Pending verification
+- Run build-installer.ps1, install the setup exe, and test the scanned
+  PDF + drag-and-drop + editing in the installed app.

@@ -1,0 +1,4 @@
+# Tauri on Windows needs the MSVC toolchain (icon/manifest embedding uses
+# rc.exe; the windows-gnu toolchain's windres/gcc are broken on this PC).
+[toolchain]
+channel = "stable-x86_64-pc-windows-msvc"

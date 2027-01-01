@@ -1,5 +1,5 @@
 {
-  "productName": "khmer_doc_analyzer",
+  "productName": "KhmerDoc Analyzer",
   "version": "0.1.0",
   "identifier": "com.khmerdoc.analyzer",
   "build": {
@@ -12,13 +12,17 @@
     "windows": [
       {
         "title": "KhmerDoc Analyzer - Khmer Unicode Support",
-        "width": 1080,
-        "height": 1920,
+        "width": 1280,
+        "height": 860,
         "resizable": true
       }
     ],
     "security": {
-      "csp": null
+      "csp": null,
+      "assetProtocol": {
+        "enable": true,
+        "scope": ["**/*"]
+      }
     }
   },
   "bundle": {
@@ -27,10 +31,18 @@
       "icons/128x128.png",
       "icons/icon.ico"
     ],
-    "targets": ["nsis", "msi"],
+    "targets": ["nsis"],
+    "resources": [
+      "resources/tesseract/",
+      "resources/poppler/",
+      "resources/THIRD-PARTY-NOTICES.txt"
+    ],
     "windows": {
       "webviewInstallMode": {
-        "type": "downloadBootstrapper"
+        "type": "embedBootstrapper"
+      },
+      "nsis": {
+        "installMode": "currentUser"
       }
     }
   }

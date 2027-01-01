@@ -1,10 +1,12 @@
 // Prevents additional console window on Windows in release builds, DO NOT REMOVE!!
 #![cfg_attr(not(debug_assertions), windows_subsystem = "windows")]
 
-use doc_analyzer::parser;
+use doc_analyzer::exporter;
+use doc_analyzer::model::Document;
 use doc_analyzer::ocr_env;
+use doc_analyzer::parser;
 use std::fs;
-use std::path::PathBuf;
+use std::path::{Path, PathBuf};
 use tauri::{command, AppHandle};
 
 #[command]
@@ -59,12 +61,32 @@ async fn process_pasted_bytes(
     serde_json::to_value(&doc).map_err(|e| format!("JSON Serialization Error: {}", e))
 }
 
+#[command]
+async fn export_document(
+    path: String,
+    format: String,
+    document: serde_json::Value,
+) -> Result<String, String> {
+    let doc: Document = serde_json::from_value(document)
+        .map_err(|e| format!("ទិន្នន័យឯកសារមិនត្រឹមត្រូវ៖ {}", e))?;
+
+    let target = Path::new(&path);
+    match format.as_str() {
+        "markdown" | "md" => exporter::export_markdown(&doc, target)?,
+        "json" => exporter::export_json(&doc, target)?,
+        _ => return Err(format!("មិនគាំទ្រទម្រង់នាំចេញ៖ {}", format)),
+    }
+
+    Ok(path)
+}
+
 fn main() {
     tauri::Builder::default()
         .plugin(tauri_plugin_dialog::init())
         .invoke_handler(tauri::generate_handler![
             process_document_flow,
-            process_pasted_bytes
+            process_pasted_bytes,
+            export_document
         ])
         .run(tauri::generate_context!())
         .expect("error while running tauri application");

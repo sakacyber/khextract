@@ -2,7 +2,7 @@
 
 #[cfg(test)]
 mod tests {
-    use doc_analyzer::model::{KhmerDocument, DocumentBlock, BlockType};
+    use doc_analyzer::model::BlockType;
     use doc_analyzer::analyzer::analyze_structure;
 
     #[test]
