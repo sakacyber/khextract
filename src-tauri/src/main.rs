@@ -74,6 +74,7 @@ async fn export_document(
     match format.as_str() {
         "markdown" | "md" => exporter::export_markdown(&doc, target)?,
         "json" => exporter::export_json(&doc, target)?,
+        "docx" => exporter::export_docx(&doc, target)?,
         _ => return Err(format!("មិនគាំទ្រទម្រង់នាំចេញ៖ {}", format)),
     }
 

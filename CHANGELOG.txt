@@ -77,6 +77,32 @@ Self-contained installer
   KhmerDoc Analyzer_0.1.0_x64-setup.exe); end users install it and
   everything works without installing any library.
 
+Bundled-path fix
+- Tauri resource resolution returns extended-length paths
+  (\\?\C:\...\tessdata/khm.traineddata) that Tesseract cannot open.
+  Added normalize_path() [doc_analyzer/src/ocr_env.rs] stripping the
+  \\?\ prefix and normalizing to backslashes; applied to the Tesseract
+  exe/tessdata paths and the pdftoppm path.
+
+Reset, History, Export DOCX
+- Reset button (កំណត់ឡើងវិញ): erases the current result, source
+  preview/gallery, PDF preview and source banner. History is kept.
+- History button (ប្រវត្តិ): panel listing previous results with time,
+  source and line count. Every successful analysis (open / drop / paste)
+  is saved automatically (last 20, persisted in localStorage, so it
+  survives restarts). Click an entry to restore its result and, when a
+  real file path is known, its source preview. Entries can be deleted
+  individually or all at once. Line edits sync back into the active
+  history entry. Pasted-image entries restore the text only (clipboard
+  images have no file path).
+- Export DOCX button: writes a real Word document (Title + Heading 1-3
+  styles, Khmer complex-script font settings, bullet lines, tables with
+  borders, page markers) via a minimal OOXML writer in
+  doc_analyzer/src/exporter.rs; no new crates.
+
+Kiri OCR engine option - ROLLED BACK same day at user request.
+  Tesseract remains the only OCR engine.
+
 Pending verification
 - Run build-installer.ps1, install the setup exe, and test the scanned
   PDF + drag-and-drop + editing in the installed app.

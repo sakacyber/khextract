@@ -9,6 +9,21 @@ pub struct TesseractConfig {
     pub tessdata_dir: Option<PathBuf>,
 }
 
+/// Tauri resource resolution returns extended-length paths (\\?\C:\...)
+/// with mixed slashes. Tesseract's file open cannot handle that form, so
+/// strip the prefix and normalize to backslashes before handing paths over.
+pub fn normalize_path(path: PathBuf) -> PathBuf {
+    let text = path.to_string_lossy().replace('/', "\\");
+    let stripped = if let Some(rest) = text.strip_prefix(r"\\?\UNC\") {
+        format!(r"\\{}", rest)
+    } else if let Some(rest) = text.strip_prefix(r"\\?\") {
+        rest.to_string()
+    } else {
+        text
+    };
+    PathBuf::from(stripped)
+}
+
 fn has_traineddata(dir: &Path, lang: &str) -> bool {
     dir.join(format!("{}.traineddata", lang)).is_file()
 }
@@ -95,8 +110,8 @@ pub fn resolve_tesseract(app: Option<&AppHandle>) -> Result<TesseractConfig, Str
     }
 
     Ok(TesseractConfig {
-        exe_path: resolved_exe,
-        tessdata_dir,
+        exe_path: normalize_path(resolved_exe),
+        tessdata_dir: tessdata_dir.map(normalize_path),
     })
 }
 

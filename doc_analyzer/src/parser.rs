@@ -178,7 +178,7 @@ fn ocr_scanned_pdf_pages(
         .map_err(|e| format!("បរាជ័យក្នុងការបង្កើតថតបណ្តោះអាសន្នសម្រាប់ PDF៖ {}", e))?;
 
     let prefix = work_dir.join("page");
-    let status = Command::new(resolve_pdftoppm(app))
+    let status = Command::new(ocr_env::normalize_path(resolve_pdftoppm(app)))
         .arg("-png")
         .arg("-r")
         .arg("200")

@@ -604,6 +604,59 @@
         .block-item.edited {
             background: #fffbeb;
         }
+        .btn-reset { background-color: #dc2626; }
+        .btn-reset:hover { background-color: #b91c1c; }
+        .btn-history { background-color: #475569; }
+        .btn-history:hover { background-color: #334155; }
+
+        /* History panel */
+        .history-panel {
+            display: none;
+            border: 1px solid #e2e8f0;
+            border-radius: 10px;
+            background: #f8fafc;
+            padding: 10px 12px;
+            max-height: 260px;
+            overflow-y: auto;
+        }
+        .history-panel.visible { display: block; }
+        .history-header {
+            display: flex;
+            justify-content: space-between;
+            align-items: center;
+            font-weight: 700;
+            margin-bottom: 8px;
+        }
+        .history-item {
+            display: flex;
+            justify-content: space-between;
+            align-items: center;
+            gap: 8px;
+            padding: 7px 9px;
+            border-radius: 8px;
+            cursor: pointer;
+            background: #ffffff;
+            border: 1px solid #e2e8f0;
+            margin-bottom: 6px;
+        }
+        .history-item:hover { border-color: #0d9488; }
+        .history-item.active { border-color: #0d9488; background: #f0fdfa; }
+        .history-item-main { min-width: 0; }
+        .history-item-label {
+            font-weight: 600;
+            white-space: nowrap;
+            overflow: hidden;
+            text-overflow: ellipsis;
+        }
+        .history-item-meta { font-size: 12px; color: #64748b; }
+        .history-delete {
+            border: none;
+            background: transparent;
+            color: #dc2626;
+            cursor: pointer;
+            font-size: 15px;
+            padding: 2px 6px;
+        }
     </style>
 </head>
 <body>
@@ -710,12 +763,29 @@
                     <button id="exportJsonBtn" class="btn btn-export" onclick="exportDocument('json')" disabled>
                         ⬇ នាំចេញ JSON
                     </button>
+                    <button id="exportDocxBtn" class="btn btn-export" onclick="exportDocument('docx')" disabled>
+                        ⬇ នាំចេញ DOCX
+                    </button>
+                    <button id="historyBtn" class="btn btn-history" onclick="toggleHistory()">
+                        🕘 ប្រវត្តិ (History)
+                    </button>
+                    <button id="resetBtn" class="btn btn-reset" onclick="resetAll()">
+                        🗑 កំណត់ឡើងវិញ (Reset)
+                    </button>
                 </div>
             </div>
 
             <div class="edit-hint">✏️ ចុចលើអត្ថបទដើម្បីកែ — ការចម្លង និងការនាំចេញប្រើអត្ថបទដែលបានកែ (Click a line to edit it)</div>
 
             <div id="sourceBanner" class="source-banner" aria-live="polite"></div>
+
+            <div id="historyPanel" class="history-panel" aria-label="History">
+                <div class="history-header">
+                    <span>🕘 ប្រវត្តិលទ្ធផល (History)</span>
+                    <button type="button" class="btn-secondary" onclick="clearHistory()">សម្អាតប្រវត្តិទាំងអស់</button>
+                </div>
+                <div id="historyList"></div>
+            </div>
 
             <div class="preview-box" id="preview">
                 <div style="color: #94a3b8;">គ្មានឯកសារត្រូវបានផ្ទុកឡើងនៅឡើយទេ។</div>
@@ -759,12 +829,14 @@
     const copyAllBtn = document.getElementById('copyAllBtn');
     const exportMdBtn = document.getElementById('exportMdBtn');
     const exportJsonBtn = document.getElementById('exportJsonBtn');
+    const exportDocxBtn = document.getElementById('exportDocxBtn');
 
     function setResultActionsEnabled(enabled) {
         copyAllBtn.disabled = !enabled;
         exportMdBtn.disabled = !enabled;
         exportJsonBtn.disabled = !enabled;
-    }
+        exportDocxBtn.disabled = !enabled;
+    } 
     const sourcePreviewPanel = document.getElementById('sourcePreviewPanel');
     const sourcePreviewTitle = document.getElementById('sourcePreviewTitle');
     const sourcePreviewHint = document.getElementById('sourcePreviewHint');
@@ -864,6 +936,172 @@
             sourceBanner.classList.remove('visible');
         }
     }
+
+    // ---- History of previous results/sources (persisted in localStorage) ----
+    const HISTORY_KEY = 'khmer_doc_analyzer_history_v1';
+    const HISTORY_MAX = 20;
+    const historyPanel = document.getElementById('historyPanel');
+    const historyList = document.getElementById('historyList');
+    let historyEntries = loadHistory();
+    let activeHistoryId = null;
+
+    function loadHistory() {
+        try {
+            const parsed = JSON.parse(localStorage.getItem(HISTORY_KEY) || '[]');
+            return Array.isArray(parsed) ? parsed : [];
+        } catch (_) {
+            return [];
+        }
+    }
+
+    function persistHistory() {
+        try {
+            localStorage.setItem(HISTORY_KEY, JSON.stringify(historyEntries.slice(0, HISTORY_MAX)));
+        } catch (_) {
+            historyEntries = historyEntries.slice(0, 5);
+            try {
+                localStorage.setItem(HISTORY_KEY, JSON.stringify(historyEntries));
+            } catch (__) {}
+        }
+    }
+
+    function saveHistoryEntry(label, kind, sourcePath) {
+        if (!currentBlocks.length) return;
+        const entry = {
+            id: Date.now() + '-' + Math.random().toString(36).slice(2, 8),
+            time: new Date().toISOString(),
+            label: label || currentSourceLabel || 'Untitled',
+            kind: kind || 'document',
+            sourcePath: sourcePath || '',
+            blocks: JSON.parse(JSON.stringify(currentBlocks))
+        };
+        historyEntries.unshift(entry);
+        historyEntries = historyEntries.slice(0, HISTORY_MAX);
+        activeHistoryId = entry.id;
+        persistHistory();
+        renderHistoryList();
+    }
+
+    function syncActiveHistory() {
+        if (!activeHistoryId) return;
+        const entry = historyEntries.find((h) => h.id === activeHistoryId);
+        if (entry) {
+            entry.blocks = JSON.parse(JSON.stringify(currentBlocks));
+            persistHistory();
+        }
+    }
+
+    function renderHistoryList() {
+        historyList.innerHTML = '';
+        if (!historyEntries.length) {
+            const empty = document.createElement('div');
+            empty.style.color = '#64748b';
+            empty.style.fontSize = '13px';
+            empty.innerText = 'មិនទាន់មានប្រវត្តិនៅឡើយទេ។ (No history yet)';
+            historyList.appendChild(empty);
+            return;
+        }
+        for (const entry of historyEntries) {
+            const item = document.createElement('div');
+            item.className = 'history-item' + (entry.id === activeHistoryId ? ' active' : '');
+            item.title = entry.sourcePath || entry.label;
+            const main = document.createElement('div');
+            main.className = 'history-item-main';
+            const labelEl = document.createElement('div');
+            labelEl.className = 'history-item-label';
+            labelEl.innerText = entry.label;
+            const metaEl = document.createElement('div');
+            metaEl.className = 'history-item-meta';
+            metaEl.innerText = `${new Date(entry.time).toLocaleString()} · ${entry.kind} · ${(entry.blocks || []).length} ជួរ`;
+            main.appendChild(labelEl);
+            main.appendChild(metaEl);
+            const deleteBtn = document.createElement('button');
+            deleteBtn.type = 'button';
+            deleteBtn.className = 'history-delete';
+            deleteBtn.innerText = '🗑';
+            deleteBtn.title = 'លុបចេញពីប្រវត្តិ (Delete from history)';
+            deleteBtn.addEventListener('click', (event) => {
+                event.stopPropagation();
+                historyEntries = historyEntries.filter((h) => h.id !== entry.id);
+                if (activeHistoryId === entry.id) activeHistoryId = null;
+                persistHistory();
+                renderHistoryList();
+            });
+            item.appendChild(main);
+            item.appendChild(deleteBtn);
+            item.addEventListener('click', () => restoreHistoryEntry(entry));
+            historyList.appendChild(item);
+        }
+    }
+
+    function restoreHistoryEntry(entry) {
+        activeHistoryId = entry.id;
+        setSourceBanner(entry.label);
+        if (entry.sourcePath) {
+            const lower = entry.sourcePath.toLowerCase();
+            const assetUrl = typeof convertFileSrc === 'function' ? convertFileSrc(entry.sourcePath) : entry.sourcePath;
+            if (lower.endsWith('.pdf')) {
+                if (pdfPreviewState && pdfPreviewState.isBlobUrl) {
+                    URL.revokeObjectURL(pdfPreviewState.src);
+                }
+                pdfPreviewState = { src: assetUrl, label: entry.sourcePath, isBlobUrl: false };
+                viewMode = 'pdf';
+            } else if (/\.(png|jpg|jpeg|tif|tiff)$/.test(lower)) {
+                imageItems.forEach(revokeBlobIfNeeded);
+                imageItems = [{
+                    src: assetUrl,
+                    label: entry.sourcePath.split(/[\\/]/).pop() || entry.sourcePath,
+                    isBlobUrl: false,
+                    blocks: JSON.parse(JSON.stringify(entry.blocks || []))
+                }];
+                activeImageIndex = 0;
+                viewMode = 'images';
+            } else {
+                viewMode = 'none';
+            }
+        } else {
+            viewMode = 'none';
+        }
+        renderSourcePreview();
+        renderBlocks(JSON.parse(JSON.stringify(entry.blocks || [])));
+        renderHistoryList();
+        statusEl.innerText = `បានស្តារពីប្រវត្តិ៖ ${entry.label}`;
+    }
+
+    window.toggleHistory = function() {
+        renderHistoryList();
+        historyPanel.classList.toggle('visible');
+    };
+
+    window.clearHistory = function() {
+        historyEntries = [];
+        activeHistoryId = null;
+        persistHistory();
+        renderHistoryList();
+        statusEl.innerText = 'បានសម្អាតប្រវត្តិទាំងអស់។';
+    };
+
+    // ---- Reset: erase current result + source (history is kept) ----
+    window.resetAll = function() {
+        imageItems.forEach(revokeBlobIfNeeded);
+        imageItems = [];
+        activeImageIndex = -1;
+        if (pdfPreviewState && pdfPreviewState.isBlobUrl) {
+            URL.revokeObjectURL(pdfPreviewState.src);
+        }
+        pdfPreviewState = null;
+        viewMode = 'none';
+        currentBlocks = [];
+        activeHistoryId = null;
+        setResultActionsEnabled(false);
+        setSourceBanner('');
+        document.getElementById('preview').innerHTML =
+            '<div style="color: #94a3b8;">គ្មានឯកសារត្រូវបានផ្ទុកឡើងនៅឡើយទេ។</div>';
+        renderSourcePreview();
+        renderHistoryList();
+        if (typeof closeLightbox === 'function') closeLightbox();
+        statusEl.innerText = 'បានកំណត់ឡើងវិញ៖ លុបលទ្ធផល និងឯកសារប្រភពរួចរាល់។';
+    };
 
     window.showBlocksForActiveImage = function() {
         if (activeImageIndex < 0 || activeImageIndex >= imageItems.length) return;
@@ -1063,13 +1301,17 @@
             statusEl.innerText = "គ្មានអត្ថបទសម្រាប់នាំចេញទេ។";
             return;
         }
-        const isMarkdown = format === 'markdown';
+        const formatInfo = {
+            markdown: { ext: 'md', name: 'Markdown' },
+            json: { ext: 'json', name: 'JSON' },
+            docx: { ext: 'docx', name: 'Word Document' }
+        }[format] || { ext: format, name: format };
         try {
             const selected = await save({
-                defaultPath: `${exportBaseName()}.${isMarkdown ? 'md' : 'json'}`,
+                defaultPath: `${exportBaseName()}.${formatInfo.ext}`,
                 filters: [{
-                    name: isMarkdown ? 'Markdown' : 'JSON',
-                    extensions: [isMarkdown ? 'md' : 'json']
+                    name: formatInfo.name,
+                    extensions: [formatInfo.ext]
                 }]
             });
             if (!selected) {
@@ -1243,8 +1485,12 @@
                 ? startCount
                 : 0;
             viewMode = 'images';
+            setSourceBanner(imageFiles.length === 1
+                ? (imageFiles[0].file.name || 'Pasted Image')
+                : `${imageFiles.length} pasted images`);
             renderSourcePreview();
             renderBlocks(combinedBlocks);
+            saveHistoryEntry(currentSourceLabel, 'images', '');
             statusEl.innerText = `បានវិភាគរូបភាព ${imageFiles.length} សន្លឹកដោយជោគជ័យ។`;
         }
 
@@ -1264,6 +1510,7 @@
             const blocks = await processSingleBytes(file, ext, label);
             setSourceBanner(label);
             renderBlocks(blocks);
+            saveHistoryEntry(label, 'pdf', '');
             statusEl.innerText = "ការវិភាគ PDF បានសម្រេចជោគជ័យ។";
         }
     }
@@ -1350,6 +1597,7 @@
                 setSourceBanner(imgPaths.length === 1 ? imgPaths[0] : `${imgPaths.length} images`);
                 renderSourcePreview();
                 renderBlocks(combinedBlocks);
+                saveHistoryEntry(currentSourceLabel, 'images', imgPaths.length === 1 ? imgPaths[0] : '');
                 statusEl.innerText = `បានវិភាគរូបភាព ${imgPaths.length} សន្លឹកដោយជោគជ័យ។`;
                 return;
             }
@@ -1387,6 +1635,7 @@
 
             statusEl.innerText = "ការវិភាគបានសម្រេចជោគជ័យ។";
             renderBlocks(result.blocks || []);
+            saveHistoryEntry(firstPath, lower.endsWith('.pdf') ? 'pdf' : 'document', firstPath); 
         } catch (err) {
             statusEl.innerText = "កំហុស៖ " + err;
         }
@@ -1493,6 +1742,7 @@
                 b.content = edited;
                 if (currentBlocks[idx]) currentBlocks[idx].content = edited;
                 row.classList.add('edited');
+                syncActiveHistory(); 
                 statusEl.innerText = `បានកែជួរទី ${idx + 1} — ការចម្លង/នាំចេញនឹងប្រើអត្ថបទថ្មី។`;
             });
             contentEl.addEventListener('keydown', (event) => {
